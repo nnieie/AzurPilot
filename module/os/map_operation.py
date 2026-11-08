@@ -50,6 +50,7 @@ class OSMapOperation(MapOrderHandler, MissionHandler, PortHandler, StorageHandle
     """
     zone: Zone
     is_zone_name_hidden = False
+    is_obscure_zone = False
 
     def is_meowfficer_searching(self):
         """
@@ -94,6 +95,7 @@ class OSMapOperation(MapOrderHandler, MissionHandler, PortHandler, StorageHandle
         name = ocr.ocr(self.device.image)
         name = "".join(name.split())
         name = name.lower()
+        self.is_obscure_zone = 'obscure' in name or 'hidden' in name
         name = name.strip('\\/-—–－')
         if '-' in name:
             name = name.split('-')[0]

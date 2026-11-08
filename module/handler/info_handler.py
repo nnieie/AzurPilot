@@ -160,6 +160,13 @@ class InfoHandler(ModuleBase):
             self.device.click(POPUP_CONFIRM_WHITE)
             POPUP_CONFIRM_WHITE.name = POPUP_CONFIRM_WHITE.name[:-len(name) - 1]
             return True
+        # 国际服新版白色弹窗的「Confirm」为粗体（如邮件「No mail found meeting these conditions.」），
+        # 旧的细体模板认不出；其他服的同名图沿用原确认图
+        if self.appear(POPUP_CONFIRM_WHITE_BOLD, offset=offset, interval=interval):
+            POPUP_CONFIRM_WHITE_BOLD.name = POPUP_CONFIRM_WHITE_BOLD.name + '_' + name
+            self.device.click(POPUP_CONFIRM_WHITE_BOLD)
+            POPUP_CONFIRM_WHITE_BOLD.name = POPUP_CONFIRM_WHITE_BOLD.name[:-len(name) - 1]
+            return True
         return False
 
     def handle_popup_cancel(self, name='', offset=None, interval=2):
@@ -227,7 +234,7 @@ class InfoHandler(ModuleBase):
         """清除常用弹窗按钮的点击冷却间隔。"""
         self.interval_clear([
             POPUP_CANCEL, POPUP_CONFIRM,
-            POPUP_CANCEL_WHITE, POPUP_CONFIRM_WHITE,
+            POPUP_CANCEL_WHITE, POPUP_CONFIRM_WHITE, POPUP_CONFIRM_WHITE_BOLD,
         ])
 
     _hot_fix_check_wait = Timer(6)
@@ -319,7 +326,7 @@ class InfoHandler(ModuleBase):
         if self.emotion.is_calculate and not self.emotion.is_ignore:
             if self.handle_popup_cancel('IGNORE_LOW_EMOTION'):
                 logger.warning('[心情-保底] 计算模式下出现红脸弹窗，'
-                               '可能是ALAS计算错误或用户手动操作')
+                               '可能是AzurPilot计算错误或用户手动操作')
                 logger.hr('心情异常保底')
                 # 退出关卡（弹窗已取消，阻止战斗）
                 # 捕获 withdraw() 抛出的 CampaignEnd，确保后续心情清零和延时被执行
