@@ -1,3 +1,8 @@
+/**
+ * @fileoverview 养成计算页（mind.*）的四语言文案包：zh-CN 为主源，其余语言按它的键集对齐。
+ */
+
+/** zh-CN 文案主源；Key 由它的键集派生，其余语言包须逐一对应。 */
 export const mindZhCN = {
   'mind.filterFunctions': '筛选功能',
   'mind.title': "养成计算",
@@ -43,7 +48,7 @@ export const mindZhCN = {
   'mind.scanInProgress': '正在扫描船坞，完成后会自动载入结果；可点击“停止扫描”中止。',
   'mind.scanRunning': '自动扫描暂不可用：当前实例有任务运行，请先停止当前任务。',
   'mind.scanUpdating': '自动扫描暂不可用：正在更新，请等待更新完成。',
-  'mind.scanUnsupported': '自动扫描暂不可用：当前实例的游戏地区不受支持，目前仅支持国服。',
+  'mind.scanUnsupported': '自动扫描暂不可用：当前实例的游戏地区不受支持，目前仅支持国服与国际服。',
   'mind.import': '导入舰船清单',
   'mind.screenshots': '导入船坞截图',
   'mind.reload': '重新载入',
@@ -52,6 +57,7 @@ export const mindZhCN = {
   'mind.tooMany': '最多保存 5000 艘舰船',
 } as const
 type Key = keyof typeof mindZhCN
+/** mindZhCN 的 zh-TW 版本。 */
 export const mindZhTW: Record<Key, string> = {
   'mind.filterFunctions': '篩選功能',
   'mind.title': "養成計算",
@@ -97,7 +103,7 @@ export const mindZhTW: Record<Key, string> = {
   'mind.scanInProgress': '正在掃描船塢，完成後會自動載入結果；可點擊「停止掃描」中止。',
   'mind.scanRunning': '自動掃描暫時無法使用：目前實例有任務執行中，請先停止目前任務。',
   'mind.scanUpdating': '自動掃描暫時無法使用：正在更新，請等待更新完成。',
-  'mind.scanUnsupported': '自動掃描暫時無法使用：目前實例的遊戲地區不受支援，目前僅支援陸服。',
+  'mind.scanUnsupported': '自動掃描暫時無法使用：目前實例的遊戲地區不受支援，目前僅支援陸服與國際服。',
   'mind.import': '匯入艦船清單',
   'mind.screenshots': '匯入船塢截圖',
   'mind.reload': '重新載入',
@@ -105,6 +111,7 @@ export const mindZhTW: Record<Key, string> = {
   'mind.empty': '沒有符合條件的艦船',
   'mind.tooMany': '最多儲存 5000 艘艦船',
 }
+/** mindZhCN 的 en-US 版本。 */
 export const mindEnUS: Record<Key, string> = {
   'mind.filterFunctions': 'Filter options',
   'mind.title': "Training calculator",
@@ -150,7 +157,7 @@ export const mindEnUS: Record<Key, string> = {
   'mind.scanInProgress': 'The dock is being scanned. Results will load on completion; select “Stop scan” to cancel.',
   'mind.scanRunning': 'Auto scan is unavailable: stop the task running in this instance first.',
   'mind.scanUpdating': 'Auto scan is unavailable while an update is in progress.',
-  'mind.scanUnsupported': 'Auto scan is unavailable for this instance’s game region. Only CN is supported.',
+  'mind.scanUnsupported': 'Auto scan is unavailable for this instance’s game region. Only CN and EN are supported.',
   'mind.import': 'Import ship list',
   'mind.screenshots': 'Import dock screenshots',
   'mind.reload': 'Reload',
@@ -158,6 +165,7 @@ export const mindEnUS: Record<Key, string> = {
   'mind.empty': 'No matching ships',
   'mind.tooMany': 'A maximum of 5,000 ships can be saved',
 }
+/** mindZhCN 的 ja-JP 版本。 */
 export const mindJaJP: Record<Key, string> = {
   'mind.filterFunctions': '絞り込み機能',
   'mind.title': "育成計算",
@@ -203,7 +211,7 @@ export const mindJaJP: Record<Key, string> = {
   'mind.scanInProgress': 'ドックをスキャン中です。完了後に結果を読み込みます。「スキャンを停止」で中止できます。',
   'mind.scanRunning': '自動スキャンを利用できません：このインスタンスで実行中のタスクを先に停止してください。',
   'mind.scanUpdating': '自動スキャンを利用できません：更新の完了を待ってください。',
-  'mind.scanUnsupported': 'このインスタンスのゲーム地域は自動スキャンに対応していません。現在は中国版のみ対応しています。',
+  'mind.scanUnsupported': 'このインスタンスのゲーム地域は自動スキャンに対応していません。現在は中国版と国際版のみ対応しています。',
   'mind.import': '艦船一覧を取り込む',
   'mind.screenshots': 'ドック画像を取り込む',
   'mind.reload': '再読み込み',

@@ -18,7 +18,7 @@ from module.island.island_select_character import *
 from module.island.warehouse import *
 from module.handler.login import LoginHandler
 from module.ui.ui import *
-from module.exception import GameStuckError, ScriptError
+from module.exception import GameBugError, GameStuckError, ScriptError
 from module.logger import logger
 from module.base.runtime_params import (
     ISLAND_CHARACTER_CONFIRM_RETRY_WAIT,
@@ -56,14 +56,16 @@ POST_LIST_VISIBLE_BOTTOM = 640
 POST_EDGE_NUDGE_MARGIN = 120
 POST_EDGE_NUDGE_LIMIT = 3
 
-# 规则里 `switch`（切换到啾咖啡餐厅）的等待上限：点击按钮后等对话关闭、场景切换完成
-ISLAND_SWITCH_TIMEOUT = 12
+# `switch` 的总等待上限包含云机加载餐厅场景的时间。
+ISLAND_SWITCH_TIMEOUT = 25
 
 # 种子/鱼苗商店只列出账号已解锁的商品，未解锁的商品不占格子，后面的商品会整体前移，
 # 各账号、各服务器的格子顺序都可能不同（如国际服未解锁洋葱时，草莓格子上是棉花）。
 # 因此商品按图标在整页范围内模板搜索定位，而不是在国服坐标上做颜色检测；
 # 种子包外观相同、只有中间图案不同，相似度需提高到 0.93 才不会误认成其他商品。
-ISLAND_SHOP_ITEM_SEARCH_OFFSET = (700, 300)
+# 横向偏移要覆盖整排格子（约 x=225~1190）：解锁新商品后商品会换行，例如国际服解锁洋葱后
+# 薰衣草从第一行最右移到第二行最左，700 的偏移从任一端都够不到另一端。
+ISLAND_SHOP_ITEM_SEARCH_OFFSET = (950, 300)
 ISLAND_SHOP_ITEM_SIMILARITY = 0.93
 # 模板匹配只比形状：同形不同色的商品（如国服鲈鱼苗与国际服鲫鱼苗）会互相误认。
 # 匹配后再逐像素比较颜色（5x5 模糊后各像素 RGB 最大差的 95 分位数），
@@ -177,10 +179,10 @@ ISLAND_ITEM_CN_NAMES = {
     # 渔场
     'bass': '鲈鱼', 'yellowfin_tuna': '黄鳍金枪鱼', 'shell': '贝壳', 'shrimp': '小河虾',
     'crayfish': '小龙虾', 'crab': '螃蟹', 'squid': '鱿鱼', 'sea_cucumber': '海参', 'koi_carp': '鲤鱼', 'mackerel': '马鲛鱼',
-    'catfish': '鲶鱼', 'common_carp': '鲫鱼', 'tuna': '金枪鱼', 'salmon': '三文鱼', 'red_sea_bream': '红鲷鱼',
+    'catfish': '鲶鱼', 'common_carp': '鲫鱼', 'tuna': '金枪鱼', 'salmon': '三文鱼', 'red_sea_bream': '红鲷鱼', 'black_porgy': '黑鲷鱼',
     # 矿山/林场
     'Copper': '铜矿', 'Aluminium': '铝矿', 'Iron': '铁矿', 'Sulphur': '硫磺',
-    'Silver': '银矿', 'Elegant': '典雅之木', 'Practical': '实用之木', 'Selected': '精选之木',
+    'Silver': '银矿', 'Coal': '煤炭', 'Elegant': '典雅之木', 'Practical': '实用之木', 'Selected': '精选之木', 'Raw': '自然之木',
     # 牧场/磨坊
     'chicken_feed': '鸡饲料', 'pig_feed': '猪饲料', 'cattle_feed': '牛饲料',
     'sheep_feed': '羊饲料', 'wheat_flour': '面粉', 'chicken': '鸡肉', 'pork': '猪肉',
@@ -222,12 +224,90 @@ ISLAND_ITEM_CN_NAMES = {
     'cutlery': '刀叉餐具', 'leather': '皮革', 'boot': '靴子', 'peanut_oil': '花生油',
     'paper': '纸张', 'notebook': '记事本', 'chair_desk': '桌椅', 'ink_cartridge': '墨盒',
     'charcoal_brush': '炭笔', 'cable': '电缆', 'cloth': '布料', 'rope': '绳索',
+    'battery': '蓄电池', 'chemicals': '硫酸', 'gunpowder': '火药', 'Raw': '自然之木',
     'shepherd_purse': '荠菜干', 'spring_bouquet': '春季花束', 'summer_bouquet': '夏季花束',
     'autumn_bouquet': '秋季花束', 'jasmine_oil': '茉莉精油',
     'plum_blossom_sachet': '梅花香包', 'winter_bouquet': '冬季花束',
+    'choice_wooden_barrel': '精选木桶', 'clock': '钟表', 'chemicals': '硫酸', 'gloves': '手套',
+    'aroma_sachet': '香囊', 'gunpowder': '火药', 'ornamental_painting': '装饰画',
 }
 
 class Island(SelectCharacter):
+    @property
+    def direct_production(self):
+        config = getattr(self, 'config', None)
+        return getattr(config, 'IslandDirectProduction_Enable', False) is True
+
+    def direct_product_order(self, group, products, slots):
+        """Rotate configured products across task runs, advancing past planned attempts."""
+        products = list(dict.fromkeys(products))
+        if len(products) < 2 or not slots:
+            return products
+        cursors = getattr(self.config, 'IslandDirectProduction_Cursors', {})
+        if not isinstance(cursors, dict):
+            cursors = {}
+        last = cursors.get(group)
+        start = (products.index(last) + 1) % len(products) if last in products else 0
+        ordered = products[start:] + products[:start]
+        self.config.IslandDirectProduction_Cursors = {**cursors, group: ordered[min(slots, len(ordered)) - 1]}
+        return ordered
+
+    def direct_slot_plan(self, group, products, slots, default, default_count):
+        """Plan one job per enabled product, then fill spare slots with the configured default."""
+        planned = self.direct_product_order(group, products, slots)[:slots]
+        spare = slots - len(planned)
+        return planned + [default] * min(spare, max(0, default_count - planned.count(default)))
+
+    def direct_post_is_idle(self):
+        return (
+            self.appear(ISLAND_POST_SELECT, offset=1)
+            and not self.appear(ISLAND_WORKING)
+            and not self.appear(ISLAND_WORK_COMPLETE, offset=1)
+        )
+
+    def recover_production_dispatch(self, context):
+        """Return to the job list before a caller tries a different product or post."""
+        self.raise_if_island_error()
+        if not self.back_to_postmanage_from_dispatch():
+            raise GameStuckError(f"{context}: 无法返回岗位管理页")
+
+    def raise_if_island_error(self):
+        if self.island_error:
+            raise GameBugError("检测到岛屿ERROR1，需要重启")
+
+    def confirm_production_dispatch(self, context):
+        """Submit the selected quantity once, then confirm the transition to the job list."""
+        clicked = False
+        for _ in self.loop(timeout=10, skip_first=False):
+            if self.appear(ERROR1, offset=30):
+                self.island_error = True
+                self.raise_if_island_error()
+            if self.appear(ISLAND_SELECT_PRODUCT_CHECK, offset=1):
+                if not clicked and self.appear(POST_ADD_ORDER):
+                    self.device.click(POST_ADD_ORDER)
+                    clicked = True
+                continue
+            if clicked and self.ui_page_appear(page_island_postmanage):
+                return True
+        if clicked:
+            raise GameStuckError(f"{context}: 生产确认后未返回岗位管理页")
+        logger.warning(f"[岛屿] {context}: 生产确认按钮不可用，跳过")
+        return False
+
+    def open_confirmed_working_post(self, post, context):
+        """Reopen the same post and verify actual production before recording it."""
+        if not self.post_close():
+            self.recover_production_dispatch(context)
+        if self.post_open(post):
+            for _ in self.loop(timeout=6, skip_first=False):
+                if self.appear(ISLAND_WORKING):
+                    return
+                if self.appear(ERROR1, offset=30):
+                    self.island_error = True
+                    self.raise_if_island_error()
+        self.post_close()
+        raise GameStuckError(f"{context}: 未识别到已派遣岗位的生产状态")
+
     def __init__(self, *args, **kwargs):
         # 调用两个父类的初始化
         UI.__init__(self, *args, **kwargs)
@@ -608,17 +688,20 @@ class Island(SelectCharacter):
         """
         def get_destination_buttons(name):
             if name == 'mine_forest':
-                return ISLAND_MAP_MINE_FOREST, ISLAND_MAP_MINE_FOREST_CHECK
+                return (ISLAND_MAP_MINE_FOREST,), ISLAND_MAP_MINE_FOREST_CHECK
             if name == 'farm':
-                return ISLAND_MAP_FARM, ISLAND_MAP_FARM_CHECK
+                return (ISLAND_MAP_FARM,), ISLAND_MAP_FARM_CHECK
             if name == 'nursery':
-                return ISLAND_MAP_NURSERY, ISLAND_MAP_NURSERY_CHECK
+                return (ISLAND_MAP_NURSERY,), ISLAND_MAP_NURSERY_CHECK
             if name == 'assembly':
-                return ISLAND_MAP_ASSEMBLY, ISLAND_MAP_ASSEMBLY_CHECK
+                return (ISLAND_MAP_ASSEMBLY,), ISLAND_MAP_ASSEMBLY_CHECK
             if name == 'port':
-                return ISLAND_MAP_PORT, ISLAND_MAP_PORT_CHECK
+                return (
+                    ISLAND_MAP_PORT,
+                    ISLAND_MAP_PORT_ALT,
+                ), ISLAND_MAP_PORT_CHECK
             if name == 'port_business':
-                return ISLAND_MAP_PORT_BUSINESS, ISLAND_MAP_PORT_BUSINESS_CHECK
+                return (ISLAND_MAP_PORT_BUSINESS,), ISLAND_MAP_PORT_BUSINESS_CHECK
             raise ValueError(f"未知的岛屿地图目的地: {name}")
 
         def get_friend_destination_check_button(name):
@@ -628,17 +711,24 @@ class Island(SelectCharacter):
                 return ISLAND_MAP_PORT_FRIEND_CHECK
             raise ValueError(f"好友岛地图不支持目的地: {name}")
 
-        destination_button, check_button = get_destination_buttons(destination)
+        destination_buttons, check_button = get_destination_buttons(destination)
         in_friend = bool(getattr(self, "_island_expect_friend", False))
         if in_friend:
             check_button = get_friend_destination_check_button(destination)
+
+        def click_destination(interval=1):
+            for button in destination_buttons:
+                if self.appear_then_click(button, interval=interval):
+                    return True
+            return False
+
         if not self.goto_island_map():
             return False
         destination_clicked = False
         confirmed = False
         for _ in self.loop(timeout=20, skip_first=False):
             if not destination_clicked:
-                if self.appear_then_click(destination_button, interval=1):
+                if click_destination():
                     logger.info(f"[岛屿] 点击岛屿地图目的地: {destination}")
                     destination_clicked = True
                 continue
@@ -651,7 +741,7 @@ class Island(SelectCharacter):
                 self.device.click(ISLAND_MAP_CONFIRM)
                 confirmed = True
                 break
-            if self.appear_then_click(destination_button, interval=1):
+            if click_destination():
                 continue
 
         if not confirmed:
@@ -1219,6 +1309,13 @@ class Island(SelectCharacter):
         # 补滑轮次放宽后单轮可达十几秒，45 秒预算在低端机上撑不满整条重试链，
         # 放宽到 90 秒；正常路径在补滑命中时就退出，不受影响。
         for image in self.loop(timeout=90, skip_first=False):
+            # 上一个岗位收取后，「获得物品」弹窗（如矿山的额外掉落）可能晚一点才弹出，
+            # 盖住岗位列表；不关掉它，目标岗位一直识别不到，等到卡死超时
+            if self.appear(ISLAND_GET, offset=1):
+                if self.appear(ISLAND_GET, offset=1, interval=1):
+                    self.device.click(ISLAND_POST_SAFE_AREA)
+                retry_swipe_timer.reset()
+                continue
             post_appear = self.appear(post, offset=300)
             if post_appear:
                 retry_swipe_timer.reset()
@@ -1326,6 +1423,15 @@ class Island(SelectCharacter):
             self.device.screenshot()
             if self.appear(ISLAND_FARM_POST1, offset=100):
                 return True
+            # 岗位管理页会停留在上次使用的页签。经营任务结束后再进入时停在经营页签，
+            # 列表里没有农田行，怎么滑都到不了“顶部”；先切回生产页签再判断
+            if i == 0 and (self.appear(POST_MANAGE_BUSINESS)
+                           or self.appear(ISLAND_GATHER_COLLECT_CHECK, offset=30)):
+                logger.info("[岛屿] 岗位管理页不在生产页签，先切回生产页签")
+                self.post_manage_mode(POST_MANAGE_PRODUCTION)
+                self.device.screenshot()
+                if self.appear(ISLAND_FARM_POST1, offset=100):
+                    return True
             if i == max_swipes:
                 break
             self.post_manage_down_swipe(ISLAND_POST_SWIPE_DISTANCE)
@@ -1496,32 +1602,14 @@ class Island(SelectCharacter):
                 if direction not in ISLAND_WALK_ACTIONS]
 
     def island_walk_switch_restaurant(self):
-        """规则里 `switch` 步骤：点击按钮切换到啾咖啡餐厅并等待切换完成。
-
-        不能用 `ISLAND_CHECK` 单独判断“已经切过去”：它就是岛屿页面的标记
-        （page_island = Page(ISLAND_CHECK)），切换前后都会出现，先判断它会导致
-        还没点按钮就被当成切换完成。所以这里是「先点按钮，再等按钮消失」：
-        按钮消失说明对话关闭、场景已切换，此时再确认岛屿页面标记在场。
-
-        Pages:
-            page_island
-        """
-        from module.island_daily_interact.assets import ROUTE_TWO_OPTION_COMPLETE
-
-        # 按钮可能在对话关闭后短暂残留，所以先点一次，只有它还在（且隔了一段间隔）
-        # 才补点，避免连点触发画面上的其它交互。
-        click_timer = Timer(3).start()
-        clicked = False
+        """点击「进入啾咖啡」，看到店内「前往港口」后才继续走位。"""
+        self.interval_clear(ISLAND_ENTER_JUU_COFFEE)
         for _ in self.loop(timeout=ISLAND_SWITCH_TIMEOUT, skip_first=False):
-            if self.appear(ROUTE_TWO_OPTION_COMPLETE):
-                if not clicked or click_timer.reached():
-                    logger.info('[岛屿-走位] switch: 点击切换餐厅按钮')
-                    self.device.click(ROUTE_TWO_OPTION_COMPLETE)
-                    clicked = True
-                    click_timer.reset()
-                continue
-            if clicked and self.appear(ISLAND_CHECK):
+            if self.appear(ISLAND_JUU_COFFEE_GOTO_PORT, offset=(20, 20), similarity=0.9):
+                logger.info('[岛屿-走位] switch: 已进入啾咖啡餐厅')
                 return
+            if self.appear_then_click(ISLAND_ENTER_JUU_COFFEE, offset=(20, 20), similarity=0.9, interval=3):
+                logger.info('[岛屿-走位] switch: 点击进入啾咖啡')
         raise GameStuckError('切换啾咖啡餐厅超时，停止后续岛屿走位')
 
     def island_walk_action(self, action):

@@ -1,10 +1,13 @@
+/** @fileoverview 统计页后端文本翻译的回归：多语言覆盖、对照表翻译与未知文本保留。 */
+
 import { describe, expect, it } from 'vitest'
 import type { ResourceFlowReport, StatisticsReport } from '../api/types'
 import { localizeFlowReport, localizeReport, translateStatText, withTranslatedKeys } from './statisticsText'
 
+// 一-鿿 即 CJK 统一汉字区：断言翻译结果里不再有汉字残留。
 const han = /[一-鿿]/
 
-/* 统计页在英文界面下实际出现过的后端中文（资源趋势、大世界、委托、舰船经验、掉落、仓库各页）。 */
+// 统计页在英文界面下实际出现过的后端中文（资源趋势、大世界、委托、舰船经验、掉落、仓库各页）。
 const seen = [
   '石油', '物资', '钻石', '活动 PT', '心智魔方', '核心数据', '荣誉勋章', '功勋', '舰队币', '行动力', '行动力资产', '海里数',
   '作战补给凭证', '特别兑换凭证', '战斗次数', '出击轮数', '出击消耗', '明石遭遇', '明石遭遇率', '塞壬研究装置', '装置获取率',
@@ -16,6 +19,7 @@ const seen = [
   '大世界掉落明细', '图标', '物品', '稀有度', '短猫掉落收益', '上次记录时间', '有效战斗轮数', '平均黄币/轮', '平均金菜/轮', '平均深渊/轮', '平均隐秘/轮',
   '第 9 期收获明细', '还没有科研掉落记录。统计在领奖时自动完成：把「科研截图」设为「保存」或「上传」即可（两者都会统计，区别只是要不要把截图落盘）。',
   '仓库物品', '分类', '数量', '状态', '未扫描', '突破部件', '装备研发图纸', '实验计划', '强化部件', '兵装研发材料', '心智单元II', '试作型突破部件',
+  '礼物', '礼包', '纪念品', '技能教材', '科研蓝图', '改造材料', '经验道具', '科技箱', '外观装备箱', '特殊兵装材料', '换装道具', '喵箱', '资源道具', '消耗道具',
   '尚未运行仓库统计任务。运行并完成完整扫描后才会更新物品数量。 刷新只读取已有快照；未发现的物品显示“未发现”，不把无法确认的数量当成 0。',
   '统计金菜（部件T4）、装备研发图纸SSR/UR型、六种金色研发材料、机密/绝密实验计划及特装型突破部件；其他物品照常入库，只是不在这里展示。统计在任务跑完解析掉落时完成：把该任务的「掉落截图」设为保存或上传均可（两者都统计，区别只是要不要把截图落盘）。 这段时间里没有掉落记录——「汇总周期」选今天/本周时窗口很短，改成「选定月份」能看得更多。',
   '任务内库存变化', '奖励领取', '跨任务或离线变化', '场', '轮', '次', '个', '秒', '/小时', '分钟', '项', '1小时30分钟', '45分钟',
@@ -53,8 +57,8 @@ describe('统计页后端文本翻译', () => {
     }
     const shown = localizeReport(report, 'en-US')
     expect(shown.metrics[0]).toMatchObject({label: 'Battles', unit: ' battles'})
-    expect(shown.metrics[1].unit).toBe('%')
-    expect(shown.tables[0].rows[0]).toEqual(['research:CognitiveChips', 'Cognitive chips', 2])
+    expect(shown.metrics[1]?.unit).toBe('%')
+    expect(shown.tables[0]?.rows[0]).toEqual(['research:CognitiveChips', 'Cognitive chips', 2])
     expect(localizeReport(report, 'zh-CN')).toBe(report)
   })
 
@@ -67,8 +71,8 @@ describe('统计页后端文本翻译', () => {
     } as unknown as ResourceFlowReport
     const shown = localizeFlowReport(report, 'en-US')
     expect(shown.resources[0]).toMatchObject({label: 'Oil', group: 'Currency'})
-    expect(shown.flows[0].operation).toBe('Reward collected')
-    expect(shown.entries[0].operation).toBe('Change between tasks or offline')
+    expect(shown.flows[0]?.operation).toBe('Reward collected')
+    expect(shown.entries[0]?.operation).toBe('Change between tasks or offline')
   })
 
   it('图标表补上译名后，翻译后的标签仍能找到图标', () => {

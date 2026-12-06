@@ -8,6 +8,7 @@ from deploy.Windows.logger import Progress, logger
 from deploy.Windows.utils import cached_property
 from deploy.git_over_cdn.client import GitOverCdnClient
 from deploy.git_over_cdn.endpoints import CLOUDFLARE_UPDATE_URLS, FALLBACK_UPDATE_URLS
+from deploy.mirrorchyan.client import MirrorChyanClient
 
 
 def _cmd(*args):

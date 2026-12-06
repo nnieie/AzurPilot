@@ -4,6 +4,7 @@
 import ipaddress
 import json
 import logging
+import os
 import re
 import socket
 import subprocess
@@ -515,9 +516,16 @@ class Connection(ConnectionAttr):
         logger.info(f'[设备-连接] 反向服务器监听 {host_port[0]}:{host_port[1]}, '
                     f'客户端可发送数据到 {host_port[2]}:{host_port[3]}')
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server.bind(host_port[:2])
-        server.settimeout(5)
-        server.listen(5)
+        try:
+            # Windows 的 SO_REUSEADDR 允许绑定正在使用的地址，保留默认行为。
+            if os.name == 'posix':
+                server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(host_port[:2])
+            server.settimeout(5)
+            server.listen(5)
+        except Exception:
+            server.close()
+            raise
         return server
 
     @cached_property
@@ -943,7 +951,6 @@ class Connection(ConnectionAttr):
         del_cached_property(self, 'droidcast_session')
         del_cached_property(self, '_minitouch_builder')
         del_cached_property(self, '_maatouch_builder')
-        del_cached_property(self, 'reverse_server')
 
     def adb_disconnect(self):
         msg = self.adb_client.disconnect(self.serial)

@@ -7,13 +7,19 @@ import { Megaphone, RefreshCw } from 'lucide-react'
 import { useAnnouncement } from '../app/announcement'
 import { useApp } from '../app/context'
 import { AnnouncementCard } from '../components/AnnouncementCard'
-import { Empty, ErrorBox, Loading, PageTitle } from '../components/ui'
+import { Empty, PageTitle } from '../components/ui'
+import { LoadBoundary } from '../components/ui/load-boundary'
+import { Button } from '../components/ui/button'
 
+/**
+ * 公告详情页：展示当前系统公告并提供刷新；进入页面即把未读标记为已读。
+ * 内容列限宽居中（.announcement-page），超宽屏下正文行宽可控、两侧留出壁纸；
+ * 刷新按钮走实底次级样式，直接悬在壁纸上也能看清。
+ */
 export function Announcement() {
   const { ui } = useApp()
-  const { data, loading, error, unread, refresh, markAsRead } = useAnnouncement()
+  const { data, ready, loading, error, unread, refresh, markAsRead } = useAnnouncement()
 
-  // 进入公告页面时自动将未读状态消除
   useEffect(() => {
     if (unread && data?.announcementId) {
       markAsRead()
@@ -21,27 +27,24 @@ export function Announcement() {
   }, [unread, data, markAsRead])
 
   return (
-    <>
+    <div className="announcement-page">
       <PageTitle
         title={ui('nav.announcement')}
         actions={
-          <button
+          <Button
             type="button"
-            className="button"
+            variant="outline"
             disabled={loading}
             onClick={() => void refresh(true)}
           >
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
             <span>{loading ? ui('announcement.refreshing') : ui('announcement.refresh')}</span>
-          </button>
+          </Button>
         }
       />
 
-      {error && <ErrorBox message={error} />}
-
-      {loading && !data ? (
-        <Loading />
-      ) : data && (data.title || data.content) ? (
+      <LoadBoundary ready={ready} error={error} retry={() => void refresh(true)}>
+        {data && (data.title || data.content) ? (
         <AnnouncementCard
           announcement={data}
           unread={unread}
@@ -55,7 +58,8 @@ export function Announcement() {
         >
           <p>{ui('announcement.noAnnouncementDesc')}</p>
         </Empty>
-      )}
-    </>
+        )}
+      </LoadBoundary>
+    </div>
   )
 }

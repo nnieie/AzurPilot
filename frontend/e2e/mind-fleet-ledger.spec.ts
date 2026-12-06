@@ -1,3 +1,8 @@
+/**
+ * @fileoverview 舰船数据页用例：扫描导出、逐副本编辑、安全批量与未决副本人工确认，经外部 socket 造数。
+ */
+
+import {routeRpc} from './rpc-route'
 import {expect, test} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 import {rpc} from './fleet-helpers'
@@ -7,12 +12,16 @@ import type {DockReport} from '../src/api/types'
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() => {
     localStorage.setItem('azurpilot.theme', 'light')
+    const instance = location.hash.match(/#\/i\/([^/]+)\//)?.[1]
+    if (instance) localStorage.setItem(`azurpilot.fleet-view.v1.${decodeURIComponent(instance)}.ledger.view`, JSON.stringify('table'))
     localStorage.setItem('azurpilot.material', 'plain')
     localStorage.setItem('azurpilot.language', 'zh-CN')
   })
 })
 
 test('scan page exports the latest ship JSON without accepting pending changes', async ({page}, info) => {
+  // Exercise the download fallback without opening a native save dialog in headless Chromium.
+  await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', {value: undefined, configurable: true}))
   const instance = `export-${info.testId.replace(/[^a-z0-9]/gi, '').slice(-12)}-${info.retry}`
   await page.goto('/'); await rpc(page, 'instances.create', {name: instance}); await page.goto('about:blank')
   const latest: DockReport = {instance, revision: 'latest', updated_at: '2026-11-03T12:00:00',
@@ -27,7 +36,7 @@ test('scan page exports the latest ship JSON without accepting pending changes',
   const initial = {...latest, revision: 'old', ships: [{...latest.ships[0]!, level: 100}]}
   const methods: string[] = []
   let reads = 0
-  await page.routeWebSocket('**/api/v1/ws', socket => {
+  await routeRpc(page, socket => {
     const server = socket.connectToServer()
     socket.onMessage(message => {
       const request = JSON.parse(String(message))
@@ -56,7 +65,7 @@ test('scan page exports the latest ship JSON without accepting pending changes',
   await page.screenshot({path: info.outputPath('ship-json-export.png'), fullPage: true})
 })
 
-test('four flat pages preserve per-copy edits and never start a scan on navigation', async ({page}, info) => {
+test('three data tabs and the scan task preserve per-copy edits without scanning on navigation', async ({page}, info) => {
   const instance = `four-${info.testId.replace(/[^a-z0-9]/gi, '').slice(-12)}-${info.retry}`
   const methods: string[] = []
   page.on('websocket', socket => socket.on('framesent', ({payload}) => {const request = JSON.parse(String(payload)); if (request.type === 'request') methods.push(request.method)}))
@@ -68,10 +77,10 @@ test('four flat pages preserve per-copy edits and never start a scan on navigati
     {name: '杜威', group_type: 10102, level: 100, rarity: 'R', base_rarity: 'R', extra_exp: 0},
   ]})
   const [first, second] = saved.ships
-  // Fixtures are seeded through an external socket; reload the app's instance list.
+  // 测试数据经由外部 socket 写入，重载页面让应用重新拉取实例列表。
   await page.goto('about:blank')
   await page.goto(`/#/i/${instance}/task/FleetAnalysis?tab=data&ship=${second.id}`)
-  await expect(page.getByRole('tab')).toHaveCount(4)
+  await expect(page.locator('.fleet-analysis').getByRole('tab')).toHaveCount(3)
   await expect(page.locator(`#ledger-ship-${second.id}`)).toHaveClass(/ledger-highlight/)
   await expect(page.getByLabel(`等级 · 杜威 #${second.id}`, {exact: true})).toHaveValue('100')
   await expect(page.getByRole('button', {name: '保存', exact: true})).toHaveCount(1)
@@ -93,7 +102,7 @@ test('four flat pages preserve per-copy edits and never start a scan on navigati
     await expect(page.locator('input[type=file]')).toHaveCount(0)
     await expect(page.getByRole('tabpanel')).toHaveCount(1)
   }
-  await page.getByRole('tab', {name: '扫描更新', exact: true}).click()
+  await page.goto(page.url().replace(/task\/FleetAnalysis.*$/, 'task/DockScan'))
   await expect(page.getByRole('button', {name: '扫描船坞', exact: true})).toBeVisible()
   expect(methods.slice(navigationStart).filter(method => ['tasks.run', 'dock.importLegacy', 'dock.patch', 'dock.review', 'fleetTech.patch', 'fleetTech.mergeShips'].includes(method))).toEqual([])
 })
@@ -108,7 +117,7 @@ test('safe batch excludes removals and unresolved duplicates', async ({page}, in
     {id: 'remove', kind: 'ship', operation: 'remove', ship_id: 11, name: '杜威', before: card(11, 100), after: null, candidates: [], group_type: 10102, fields: []},
     {id: 'resolve', kind: 'ship', operation: 'resolve', ship_id: null, name: '杜威', before: null, after: card(0, 120), candidates: [card(10, 100), card(11, 100)], group_type: 10102, fields: ['level']},
   ]}
-  await page.routeWebSocket('**/api/v1/ws', socket => {
+  await routeRpc(page, socket => {
     const server = socket.connectToServer()
     socket.onMessage(message => {
       const request = JSON.parse(String(message))
@@ -124,17 +133,19 @@ test('safe batch excludes removals and unresolved duplicates', async ({page}, in
   })
   await page.goto(`/#/i/${instance}/task/FleetAnalysis?tab=data`)
   await expect(page.getByRole('button', {name: '接受 remove', exact: true})).toHaveCount(0)
-  await page.getByRole('tab', {name: '扫描更新', exact: true}).click()
+  await page.goto(page.url().replace(/task\/FleetAnalysis.*$/, 'task/DockScan'))
   await expect(page.getByRole('button', {name: '接受 resolve', exact: true})).toBeDisabled()
   await page.getByRole('button', {name: /确认无歧义的新增和更新/}).click()
-  await expect(page.getByRole('button', {name: /确认无歧义的新增和更新/})).toBeDisabled()
+  await expect(page.getByRole('button', {name: /确认无歧义的新增和更新/})).toHaveCount(0)
+  await expect(page.getByRole('button', {name: '应用全部可确认差异 (1)', exact: true})).toBeEnabled()
   expect(decisions).toEqual([[{id: 'update', accept: true}]])
   await page.getByRole('button', {name: '接受 remove', exact: true}).click()
   expect(decisions).toHaveLength(1)
   await page.getByRole('button', {name: '接受 remove', exact: true}).click()
   await expect(page.getByRole('button', {name: '接受 remove', exact: true})).toHaveCount(0)
   expect(decisions[1]).toEqual([{id: 'remove', accept: true}])
-  await page.getByLabel('目标卡片 resolve', {exact: true}).selectOption('11')
+  await page.getByRole('combobox', {name: '目标卡片 resolve', exact: true}).click()
+  await page.getByRole('option', {name: '杜威 #11 · Lv.100', exact: true}).click()
   await page.getByRole('button', {name: '接受 resolve', exact: true}).click()
   expect(decisions[2]).toEqual([{id: 'resolve', accept: true, ship_id: 11}])
 })
@@ -153,7 +164,7 @@ test('unique view and page choices persist while data only refreshes on request'
   ]})
   expect(saved.ships[0]!.full_star).toBe(true)
   await page.goto('about:blank'); await page.goto(`/#/i/${instance}/task/FleetAnalysis?tab=data`)
-  await expect(page.getByRole('tab')).toHaveText(['舰队科技', '养成计算', '扫描更新', '我的舰船'])
+  await expect(page.locator('.fleet-analysis').getByRole('tab')).toHaveText(['舰队科技', '养成计算', '我的舰船'])
   await expect(page.locator('.fleet-ledger tbody tr')).toHaveCount(3)
   await page.getByRole('button', {name: '去重后舰船', exact: true}).click()
   await expect(page.locator('.fleet-ledger tbody tr')).toHaveCount(2)
@@ -177,15 +188,16 @@ test('unique view and page choices persist while data only refreshes on request'
   await page.waitForTimeout(11000)
   await expect(page.getByLabel(`等级 · 杜威 #${saved.ships[1]!.id}`, {exact: true})).toHaveValue('110')
   expect(reports).toHaveLength(0)
-  await page.getByRole('button', {name: '重新载入', exact: true}).click()
+  await page.reload()
   await expect(page.getByLabel(`等级 · 杜威 #${saved.ships[1]!.id}`, {exact: true})).toHaveValue('121')
   expect(reports).toHaveLength(1)
   await page.getByRole('tab', {name: '舰队科技', exact: true}).click()
   await expect(page.getByRole('tabpanel', {name: '舰队科技', exact: true}).locator('.ft-search input')).toHaveValue('卡辛')
-  await page.getByRole('tab', {name: '扫描更新', exact: true}).click()
+  await page.goto(page.url().replace(/task\/FleetAnalysis.*$/, 'task/DockScan'))
   await page.getByLabel('最低扫描等级', {exact: true}).fill('70')
   await page.goto(`/#/i/${instance}/task/FleetAnalysis`)
-  await expect(page.getByRole('tab', {name: '扫描更新', exact: true})).toHaveAttribute('aria-selected', 'true')
+  await page.goto(`/#/i/${instance}/task/DockScan`)
+  await expect(page.getByRole('heading', {name: '舰船扫描', exact: true})).toBeVisible()
   await expect(page.getByLabel('最低扫描等级', {exact: true})).toHaveValue('70')
 })
 
@@ -206,10 +218,11 @@ test('unresolved copies can confirm a candidate without guessing or changing ano
   await review.click()
   await expect(review).toBeChecked()
   await expect(page.getByRole('alert')).toContainText('请先在舰名下选择')
-  await page.getByLabel(`确认舰船身份 · 约克 #${first!.id}`, {exact: true}).selectOption({label: '约克 · 铁血 · 重巡 · 546'})
-  await expect(page.locator(`#ledger-ship-${first!.id} input[type=checkbox]`)).not.toBeChecked()
+  await page.getByRole('combobox', {name: `确认舰船身份 · 约克 #${first!.id}`, exact: true}).click()
+  await page.getByRole('option', {name: '约克 · 铁血 · 重巡 · 546', exact: true}).click()
+  await expect(page.locator(`#ledger-ship-${first!.id} [role=checkbox]`)).not.toBeChecked()
   await page.getByLabel(`需要核对 · 北安普敦II #${northampton!.id}`, {exact: true}).uncheck()
-  await expect(page.locator(`#ledger-ship-${northampton!.id} input[type=checkbox]`)).not.toBeChecked()
+  await expect(page.locator(`#ledger-ship-${northampton!.id} [role=checkbox]`)).not.toBeChecked()
   await page.getByRole('button', {name: '保存', exact: true}).click()
   await expect(page.getByText('舰船数据已保存', {exact: true})).toBeVisible()
   const confirmed = await rpc(page, 'dock.report', {instance})
@@ -218,6 +231,7 @@ test('unresolved copies can confirm a candidate without guessing or changing ano
   expect(confirmed.ships.find(row => row.id === northampton!.id)).toMatchObject({review: false, full_star: true})
   await page.setViewportSize({width: 390, height: 844})
   await expect(page.locator('.mobile-close')).toBeHidden()
+  await page.locator('.ledger-filters summary').click()
   await expect(page.getByRole('button', {name: '去重后舰船', exact: true})).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   await page.screenshot({path: info.outputPath('ship-data-mobile.png'), fullPage: true})

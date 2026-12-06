@@ -17,7 +17,9 @@ import yaml
 from deploy.atomic import atomic_write
 from module.api.protocol import ApiError
 from module.combat.emotion_state import EmotionRecoveryState
-from module.config.config_updater import campaign_event_options, refresh_campaign_events
+from module.config.config_updater import (
+    UNIFIED_EVENT_PATH, campaign_event_options, refresh_campaign_events, unified_event_options,
+)
 from module.config.fleet_legacy import LEGACY_PATHS
 from module.config.redirect_utils.utils import (
     fleet_training_interval_redirect, meta_assist_limit_redirect, sea_miles_interval_redirect,
@@ -83,6 +85,17 @@ def accepts_name(value):
         return validate_name(value) == value
     except ApiError:
         return False
+
+
+def json_equal(left, right):
+    """Compare JSON values structurally, keeping booleans distinct from numbers."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(json_equal(left[k], right[k]) for k in left)
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(json_equal(a, b) for a, b in zip(left, right))
+    return left == right
 
 
 class ConfigService:
@@ -329,11 +342,20 @@ class ConfigService:
         Raises:
             ApiError: 不支持的语言代码时抛出 INVALID_PARAMS。
         """
-        if language not in {'zh-CN', 'en-US', 'ja-JP', 'zh-TW'}:
+        if language not in {'zh-CN', 'en-US', 'ja-JP', 'zh-TW', 'zh-CN-neko'}:
             raise ApiError('INVALID_PARAMS', '不支持的界面语言')
         translations = self.translations if language == 'zh-CN' else self.read_json(
             self.root / 'module/config/i18n' / f'{language}.json')
         return {'menu': self.menu, 'args': self.args, 'translations': translations}
+
+    def _dynamic_options(self, data):
+        """汇总当前实例按服务器动态计算的下拉候选项。"""
+        options = {f'{task}.Campaign.Event': candidates
+                   for task, candidates in campaign_event_options(data, self.args).items()}
+        unified_candidates = unified_event_options(data, self.args)
+        if unified_candidates:
+            options[UNIFIED_EVENT_PATH] = unified_candidates
+        return options
 
     def get(self, name):
         """获取指定实例当前的配置数据与版本号。
@@ -347,9 +369,7 @@ class ConfigService:
         data, revision = self.read(name)
         # 内部身份不属于参数契约，编辑界面只接收参数组。
         data.pop('_stockInstance', None)
-        options = {f'{task}.Campaign.Event': candidates
-                   for task, candidates in campaign_event_options(data, self.args).items()}
-        return {'instance': name, 'revision': revision, 'values': data, 'options': options}
+        return {'instance': name, 'revision': revision, 'values': data, 'options': self._dynamic_options(data)}
 
     def export(self, name):
         """配置导出携带方案，排除调度运行变量和资源历史。"""
@@ -567,22 +587,45 @@ class ConfigService:
             if require_revision and revision != current:
                 raise ApiError('CONFLICT', '配置已变化，请重新读取 revision 后再提交')
             seen = set()
-            edited_groups = {}
+            # Check every expectation against the same pre-write snapshot.
             for change in changes:
                 task, group, arg = self.validate(change.path, change.value)
                 if change.path in seen:
                     raise ApiError('INVALID_PARAMS', '同一次保存不能重复修改同一个参数')
                 seen.add(change.path)
+                if 'expected' in getattr(change, 'model_fields_set', ()):
+                    fields = data.get(task, {}).get(group, {})
+                    if arg not in fields or not json_equal(fields[arg], change.expected):
+                        raise ApiError('CONFLICT', '配置已变化，请重新载入后再提交')
+            edited_groups = {}
+            for change in changes:
+                task, group, arg = change.path.split('.')
                 value = self._normalize_number(self.args[task][group][arg], change.value)
                 data.setdefault(task, {}).setdefault(group, {})[arg] = value
                 if change.path in OPSI_EXPLORE_PROGRESS:
                     self._reset_opsi_explore_progress(data, change.path)
                 edited_groups.setdefault((task, group), set()).add(arg)
+            if 'FleetInfo.FleetRotation.Rules' in seen:
+                from module.runtime.fleet_rotation import has_candidates, parse_rules, validate_fixed_candidates
+                fields = data.get('FleetInfo', {})
+                try:
+                    rules = parse_rules(fields['FleetRotation']['Rules'])
+                    if any(has_candidates(rule) for rule in rules.values()):
+                        result = fields.get('FleetInfo', {}).get('Result', {})
+                        if isinstance(result, str):
+                            result = json.loads(result or '{}')
+                        validate_fixed_candidates(rules, result)
+                except ValueError as exc:
+                    raise ApiError('INVALID_PARAMS', str(exc)) from exc
             # 同一批可能同时修改包名，必须以最终服务器校验显式选择的活动。
+            unified_options = unified_event_options(data, self.args)
+            if unified_options and UNIFIED_EVENT_PATH in seen:
+                if data['EventGeneral']['EventGeneral']['UnifiedEvent'] not in unified_options:
+                    raise ApiError('INVALID_PARAMS', f'{UNIFIED_EVENT_PATH}: 请选择当前服务器的活动')
             for task, options in campaign_event_options(data, self.args).items():
                 if options and f'{task}.Campaign.Event' in seen and data[task]['Campaign']['Event'] not in options:
                     raise ApiError('INVALID_PARAMS', f'{task}.Campaign.Event: 请选择当前服务器的活动')
-            refresh_campaign_events(data, self.args)
+            refresh_campaign_events(data, self.args, sync_unified=UNIFIED_EVENT_PATH in seen)
             # 按最终配置校准；同一批先改心情再改恢复条件，也使用最终条件。
             now = current_time() if any(group in ('Emotion', 'PublicEmotion') and
                                         any(arg.endswith('Value') for arg in args)
@@ -611,8 +654,7 @@ class ConfigService:
                             fields[prefix + 'RecoveryState'] = None
             if dry_run:
                 return {'instance': name, 'revision': current, 'values': data,
-                        'options': {f'{task}.Campaign.Event': candidates
-                                    for task, candidates in campaign_event_options(data, self.args).items()}}
+                        'options': self._dynamic_options(data)}
             atomic_write(str(self.path(name)), json.dumps(data, ensure_ascii=False, indent=2))
             return self.get(name)
 

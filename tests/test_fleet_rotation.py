@@ -106,6 +106,33 @@ class RotationIntegrationTests(unittest.TestCase):
         self.manager.rotate_slot.assert_not_called()
         self.inventory_reader.inventory.assert_not_called()
 
+    def test_candidates_only_morale_rotation_precedes_sources_and_preserves_pending_job(self):
+        self.config.cross_set_many({ROTATION_PATH + '.Rules': json.dumps({'1': {
+            'slots': [4], 'sources': [3], 'candidates': {'4': ['拉菲']}}}),
+            ROTATION_PATH + '.SelectedOnly': True})
+        self.manager.RESULT_PATH = 'FleetInfo.FleetInfo.Result'
+        candidate = dict(name='拉菲', level=80, emotion=150, review=False, _favourite_only=False)
+
+        def replace(fleet, slot, ship):
+            pending = self.config.cross_get(ROTATION_PATH + '.State')['1']['pending']
+            self.assertEqual(('拉菲', 0), (pending['incoming'], pending['source']))
+            self.assertIn('candidate', pending)
+            self.live[fleet][slot] = 150
+            snapshots = self.snapshots()
+            result = self.config.cross_get(self.manager.RESULT_PATH)
+            result['vanguard'][str(fleet)][slot - 4]['name'] = ship['name']
+            self.config.cross_set(self.manager.RESULT_PATH, result)
+            return snapshots
+
+        with patch('module.retire.fleet_favourite.LedgerShips') as direct, patch('module.retire.fleet_favourite.FavouriteShips') as common:
+            direct.return_value.find.return_value = candidate
+            common.return_value.replace.side_effect = replace
+            self.assertTrue(preflight_rotation(self.runner, 5, 'normal'))
+            direct.return_value.find.assert_called_once()
+            common.return_value.find.assert_not_called()
+        self.manager.rotate_slot.assert_not_called()
+        self.assertEqual(150, self.live[1][4])
+
     def test_partial_reserves_precede_common_for_each_morale_slot(self):
         self.config.cross_set_many({ROTATION_PATH + '.Rules': json.dumps({'1': {
             'slots': [4, 5], 'sources': [3, 4, 5], 'favourite': True}}),
@@ -224,6 +251,38 @@ class RotationIntegrationTests(unittest.TestCase):
         self.assertFalse(preflight_rotation(self.runner, 5, 'normal'))
         self.manager.prepare_rotation.assert_not_called()
         self.manager.run.assert_not_called()
+
+    def test_campaign_restart_preserves_rotation_morale_and_double_book(self):
+        from module.campaign.campaign_base import CampaignBase
+        from module.campaign.recovery import CampaignRecovery
+
+        timestamp = datetime.now()
+        self.stack.enter_context(patch('module.config.time_source.network_time.now',
+                                       side_effect=lambda tz=None: timestamp if tz is None else timestamp.astimezone(tz)))
+        self.config.Campaign_ContinueAfterRestart = True
+        emotion = self.morale_policy()
+        emotion.map_is_2x_book = True
+        emotion.reduce(1)
+
+        campaign = CampaignBase.__new__(CampaignBase)
+        campaign.__dict__.update(vars(self.campaign))
+        campaign.map_is_auto_search = campaign.map_is_clear_mode = campaign.map_is_2x_book = True
+        campaign._recovery_map_active = True
+        campaign.is_auto_search_running = Mock(return_value=False)
+        self.runner.campaign = campaign
+        recovery = CampaignRecovery.capture(self.runner)
+        self.assertIsNotNone(recovery)
+        recovery.find_state = Mock(return_value='map')
+
+        self.assertTrue(recovery.prepare(self.config, self.runner.device))
+        resumed = campaign.emotion
+        self.assertIs(type(resumed), type(emotion))
+        self.assertIs(resumed.context, self.runner._fleet_rotation_context)
+        resumed.check_fleet(1, after_restart=True)
+        self.assertEqual((66, 146), (resumed.fleet_1.lower, resumed.training_lower(1)))
+        resumed.reduce(1)
+        self.assertEqual((62, 142), (resumed.fleet_1.lower, resumed.training_lower(1)))
+        self.manager.rotate_slot.assert_not_called()
 
     def test_switch_off_waits_for_fixed_70_instead_of_swapping_training_150(self):
         emotion = self.morale_policy(selected_only=False)

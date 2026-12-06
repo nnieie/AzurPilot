@@ -26,6 +26,8 @@ from module.campaign.os_run import OSCampaignRun
 
 
 RESET = datetime(2026, 11, 1)
+RESET_CYCLE = '2026-11-01T00:00:00+08:00'
+NEXT_CYCLE = '2026-12-01T00:00:00+08:00'
 
 
 class Config:
@@ -66,9 +68,8 @@ class Config:
 class SmartExploreTests(unittest.TestCase):
     def setUp(self):
         for module in ('smart_explore', 'explore_cleanup', 'scheduling'):
-            clock = patch(f'module.os.tasks.{module}.get_os_next_reset', return_value=RESET)
-            clock.start()
-            self.addCleanup(clock.stop)
+            self.enterContext(patch(f'module.os.tasks.{module}.get_os_next_reset', return_value=RESET))
+            self.enterContext(patch(f'module.os.tasks.{module}.get_os_reset_cycle', return_value=RESET_CYCLE))
         self.runner = OperationSiren.__new__(OperationSiren)
         self.runner.config = Config()
         self.runner._execute_hazard1_leveling = Mock()
@@ -84,7 +85,7 @@ class SmartExploreTests(unittest.TestCase):
         self.runner.globe_goto = Mock()
 
     def state(self, first=True, second=False, third=False, immediate=False, decided=True):
-        state = dict(reset=RESET.isoformat(), phase='explore', attempts=0,
+        state = dict(reset=RESET_CYCLE, phase='explore', attempts=0,
                      next=[len(route) if done else 0 for route, done in
                            zip(SMART_EXPLORE_ROUTES, (first, second, third))],
                      second_started=immediate, second_decided=decided)
@@ -97,7 +98,7 @@ class SmartExploreTests(unittest.TestCase):
     def mark_monthly_complete(self):
         self.runner.config.cross_set('OpsiExplore.OpsiExplore.ExploreProgress', '已完成百分之100.00')
         self.runner.config.cross_set('OpsiExplore.OpsiExplore.MeowfficerCleanupState',
-                                     {'reset': RESET.isoformat(), 'phase': 'done'})
+                                     {'reset': RESET_CYCLE, 'phase': 'done'})
 
     def test_current_month_completed_exploration_skips_smart_routes(self):
         self.mark_monthly_complete()
@@ -380,7 +381,7 @@ class SmartExploreTests(unittest.TestCase):
         self.assertEqual(self.runner.config.cross_get('OpsiExplore.OpsiExplore.ExploreProgress'),
                          '已完成百分之100.00')
         self.assertEqual(self.runner.config.cross_get('OpsiExplore.OpsiExplore.MeowfficerCleanupState')['reset'],
-                         RESET.isoformat())
+                         RESET_CYCLE)
 
     def test_partial_exploration_never_marks_monthly_exploration_100_percent(self):
         self.state(second=True)
@@ -397,13 +398,13 @@ class SmartExploreTests(unittest.TestCase):
 
     def test_month_reset_clears_routes_but_keeps_other_scheduler_state(self):
         self.state(second=True)
-        with patch('module.os.tasks.smart_explore.get_os_next_reset', return_value=datetime(2026, 12, 1)):
+        with patch('module.os.tasks.smart_explore.get_os_reset_cycle', return_value=NEXT_CYCLE):
             self.assertEqual(self.runner._get_smart_explore_state()['next'], [0, 0, 0])
         self.assertEqual(self.runner._get_smart_scheduling_state_value('Unrelated'), 'keep')
 
     def test_cross_month_does_not_save_old_progress(self):
         state = self.state()
-        with patch('module.os.tasks.smart_explore.get_os_next_reset', return_value=datetime(2026, 12, 1)):
+        with patch('module.os.tasks.smart_explore.get_os_reset_cycle', return_value=NEXT_CYCLE):
             with self.assertRaises(GameStuckError):
                 self.runner._save_smart_explore_state(state)
 
@@ -428,6 +429,8 @@ class SmartExploreTests(unittest.TestCase):
         self.assertTrue(self.runner._try_scheduling_action_point_purchase())
         self.assertFalse(self.runner._try_scheduling_action_point_purchase())
         self.runner.perform_port_shop_purchase.assert_called_once_with(action_point_only=True)
+        self.runner._set_smart_scheduling_state_value(
+            'ActionPointPurchase', dict(reset='2026-10-31T08:00:00', phase='done'))
         restarted = OperationSiren.__new__(OperationSiren)
         restarted.config = self.runner.config
         self.assertFalse(restarted._try_scheduling_action_point_purchase())
@@ -446,7 +449,7 @@ class SmartExploreTests(unittest.TestCase):
         self.state()
         self.runner.config.cross_set(ACTION_POINT_PURCHASE_CONFIG, True)
         self.runner._set_smart_scheduling_state_value('ActionPointPurchase',
-                                                     dict(reset=RESET.isoformat(), phase='buying', attempts=3))
+                                                     dict(reset=RESET_CYCLE, phase='buying', attempts=3))
         self.assertTrue(self.runner._try_scheduling_action_point_purchase())
         self.assertFalse(self.runner._try_scheduling_action_point_purchase())
         self.assertEqual(self.runner.perform_port_shop_purchase.call_count, 1)
@@ -455,25 +458,26 @@ class SmartExploreTests(unittest.TestCase):
     def test_purchase_crossing_month_does_not_mark_old_month_done(self):
         self.state()
         self.runner.config.cross_set(ACTION_POINT_PURCHASE_CONFIG, True)
-        with patch('module.os.tasks.smart_explore.get_os_next_reset',
-                   side_effect=[RESET, RESET, datetime(2026, 12, 1)]):
+        with patch('module.os.tasks.smart_explore.get_os_reset_cycle',
+                   side_effect=[RESET_CYCLE, RESET_CYCLE, NEXT_CYCLE]):
             with self.assertRaises(GameStuckError):
                 self.runner._try_scheduling_action_point_purchase()
         self.assertEqual(self.runner._get_smart_scheduling_state_value('ActionPointPurchase'),
-                         dict(reset=RESET.isoformat(), phase='buying'))
+                         dict(reset=RESET_CYCLE, phase='buying'))
 
-    def test_reported_state_resumes_without_clearing_scheduler_storage(self):
-        reset = datetime(2026, 12, 1)
+    def test_legacy_timezone_checkpoint_resumes_without_clearing_scheduler_storage(self):
+        legacy_reset = '2026-12-01T01:00:00'
         reported = {
             'SchedulingMode': 'coin_target',
-            'MonthEndCleanupCycle': reset.isoformat(),
-            'SmartExplore': dict(reset=reset.isoformat(), next=[30, 7, 6], second_started=True,
+            'MonthEndCleanupCycle': legacy_reset,
+            'SmartExplore': dict(reset=legacy_reset, next=[30, 7, 6], second_started=True,
                                  second_decided=True, phase='explore', attempts=3),
-            'ActionPointPurchase': dict(reset=reset.isoformat(), phase='done'),
+            'SuppressedZones': dict(reset=legacy_reset, count=72),
+            'ActionPointPurchase': dict(reset=legacy_reset, phase='done'),
             'StrongholdNextCheck': '2026-11-01T02:00:00',
             'ObscureClearedAt': '2026-10-31T12:30:09.497998',
             'AbyssalClearedAt': '2026-10-31T12:30:12.611592',
-            'MonthEndCleanupFirstRun': True,
+            'MonthEndCleanupFirstRun': False,
         }
         self.runner.config.cross_set('OpsiScheduling.Storage.Storage', reported)
         self.runner._run_smart_explore_node = OpsiScheduling._run_smart_explore_node.__get__(self.runner)
@@ -495,18 +499,18 @@ class SmartExploreTests(unittest.TestCase):
         self.runner.globe_goto.side_effect = enter_zone
         self.runner._clear_smart_explore_zone = Mock()
         with (
-            patch('module.os.tasks.smart_explore.get_os_next_reset', return_value=reset),
-            patch('module.os.tasks.scheduling.get_os_next_reset', return_value=reset),
+            patch('module.os.tasks.smart_explore.get_os_reset_cycle', return_value=NEXT_CYCLE),
+            patch('module.os.tasks.scheduling.get_os_reset_cycle', return_value=NEXT_CYCLE),
         ):
             self.runner.run_smart_scheduling_once()
 
         self.assertEqual(actions, ['open_ap', 'close_ap', ('zone', 53)])
         stored = self.runner._get_smart_scheduling_state()
-        self.assertEqual(stored['SmartExplore'], dict(reported['SmartExplore'], next=[31, 7, 6],
-                                                     attempts=0, return_to_port=True))
-        for key, value in reported.items():
-            if key != 'SmartExplore':
-                self.assertEqual(stored[key], value)
+        self.assertEqual(stored, dict(
+            reported, MonthEndCleanupCycle=NEXT_CYCLE,
+            SmartExplore=dict(reported['SmartExplore'], reset=NEXT_CYCLE, next=[31, 7, 6],
+                              attempts=0, return_to_port=True),
+        ))
         self.runner._clear_smart_explore_zone.assert_not_called()
         self.runner.perform_port_shop_purchase.assert_not_called()
         self.runner._execute_hazard1_leveling.assert_not_called()
@@ -534,38 +538,215 @@ class SmartExploreTests(unittest.TestCase):
                     restarted._run_smart_explore_node(state, 0)
                     self.assertEqual(restarted._get_smart_explore_state()['next'], [2, 0, 0])
 
-    def test_locked_zone_keeps_checkpoint_and_existing_recovery_error(self):
+    def test_locked_normal_zone_defers_while_locked_port_keeps_recovery_error(self):
         from module.os.globe_operation import OSExploreError
 
+        # 普通海域未解锁时先取消固定面板、记入本轮延迟队列并继续下一个节点
         state = self.state(first=False)
         state['next'][0] = 1
-        error = OSExploreError('海域未解锁')
-        self.runner.globe_goto.side_effect = error
-        with self.assertRaisesRegex(GameStuckError, '未解锁，保留路线断点') as raised:
-            OpsiScheduling._run_smart_explore_node(self.runner, state, 0)
-        self.assertIs(raised.exception.__cause__, error)
-        self.assertEqual(self.runner._get_smart_explore_state()['next'], [1, 0, 0])
+        self.runner.globe_goto.side_effect = OSExploreError('海域未解锁')
+        self.runner.ensure_no_zone_pinned = Mock()
+        OpsiScheduling._run_smart_explore_node(self.runner, state, 0)
+        self.runner.ensure_no_zone_pinned.assert_called_once_with()
+        saved = self.runner._get_smart_explore_state()
+        self.assertEqual(saved['next'], [2, 0, 0])
+        self.assertEqual(saved['deferred'], [[44], [], []])
+        self.assertEqual(
+            self.runner.config.cross_get(SMART_EXPLORE_CONFIG + 'Progress'),
+            f'已开荒 0/{len(SMART_EXPLORE_ZONES)}，阶段：开荒',
+        )
 
-    def test_node_confirms_safe_zone_before_advancing_and_retries_same_zone(self):
-        state = self.state(first=False)
-        state['next'][0] = 1
-        self.runner.globe_goto = Mock(return_value=True)
+        # 港口节点异常未解锁时仍保留原断点与 GameStuckError 恢复
+        port_state = self.state(first=False)
+        error = OSExploreError('港口异常锁定')
+        self.runner.globe_goto.side_effect = error
+        with self.assertRaisesRegex(GameStuckError, '港口 0 未解锁，保留路线断点') as raised:
+            OpsiScheduling._run_smart_explore_node(self.runner, port_state, 0)
+        self.assertIs(raised.exception.__cause__, error)
+        self.assertEqual(self.runner._get_smart_explore_state()['next'], [0, 0, 0])
+
+    def test_unfinished_zone_retries_via_nearest_port_and_succeeds_or_defers(self):
         self.runner.name_to_zone = lambda zone: zone
+        self.runner.zone_nearest_azur_port = Mock(return_value=3)
         for method in ('_clear_smart_explore_zone', 'os_map_goto_globe', 'globe_update',
                        'globe_focus_to', 'ensure_no_zone_pinned'):
             setattr(self.runner, method, Mock())
+
+        # 情况 1：首次自律后未安全，前往最近港口重进再自律后成功解锁安全海域
+        state = self.state(first=False)
+        state['next'][0] = 19  # 海域 143
+        goto_calls = []
+
+        def goto_side_effect(zone, **kwargs):
+            goto_calls.append((zone, kwargs))
+            self.runner.zone = zone
+            return True
+
+        self.runner.globe_goto = Mock(side_effect=goto_side_effect)
         self.runner.zone_has_safe = Mock(side_effect=[False, True])
-        with self.assertRaises(GameStuckError):
-            OpsiScheduling._run_smart_explore_node(self.runner, state, 0)
+        OpsiScheduling._run_smart_explore_node(self.runner, state, 0)
+        self.assertEqual(goto_calls, [
+            (143, {'stop_if_safe': True, 'force_enter': True}),
+            (3, {'types': ('SAFE', 'DANGEROUS'), 'refresh': False}),
+            (143, {'stop_if_safe': True, 'force_enter': True}),
+        ])
+        self.assertEqual(self.runner._clear_smart_explore_zone.call_count, 2)
         saved = self.runner._get_smart_explore_state()
-        self.assertEqual(saved['next'][0], 1)
-        self.assertEqual(saved['attempts'], 0)
-        OpsiScheduling._run_smart_explore_node(self.runner, saved, 0)
-        saved = self.runner._get_smart_explore_state()
-        self.assertEqual(saved['next'][0], 2)
-        self.assertEqual(saved['attempts'], 0)
+        self.assertEqual(saved['next'][0], 20)
+        self.assertNotIn('deferred', saved)
         self.assertTrue(saved['return_to_port'])
-        self.runner.globe_goto.assert_called_with(44, stop_if_safe=True, force_enter=True)
+
+        # 情况 2：经最近港口重进自律后仍未安全，延迟该海域并推进主路线游标
+        goto_calls.clear()
+        self.runner._clear_smart_explore_zone.reset_mock()
+        self.runner.zone_has_safe = Mock(side_effect=[False, False])
+        OpsiScheduling._run_smart_explore_node(self.runner, saved, 0)  # 海域 144
+        self.assertEqual(self.runner._clear_smart_explore_zone.call_count, 2)
+        saved2 = self.runner._get_smart_explore_state()
+        self.assertEqual(saved2['next'][0], 21)
+        self.assertEqual(saved2['deferred'], [[144], [], []])
+
+        # 情况 3：战后维修已切换至其他海域（如港口）时，直接重新进入目标海域重试
+        goto_calls.clear()
+        self.runner._clear_smart_explore_zone.side_effect = lambda: setattr(self.runner, 'zone', 1)
+        self.runner.zone_nearest_azur_port.reset_mock()
+        self.runner.zone_has_safe = Mock(side_effect=[False, True])
+        OpsiScheduling._run_smart_explore_node(self.runner, saved2, 0)  # 海域 122
+        self.runner.zone_nearest_azur_port.assert_not_called()
+        self.assertEqual(goto_calls, [
+            (122, {'stop_if_safe': True, 'force_enter': True}),
+            (122, {'stop_if_safe': True, 'force_enter': True}),
+        ])
+        self.runner._clear_smart_explore_zone.side_effect = None
+
+    def test_round_end_retries_deferred_zones_and_tops_up_to_30_before_yielding(self):
+        # 复现新文件1.txt：第 1 轮 143 延迟、144 锁定跳过，轮末重打解锁 144、保留 143，
+        # 因总行动力 <= 1360 且不买箱，从第 2 轮仅补打 1 张图凑满 30 个压制海域后回 NY 港交接
+        self.runner._run_smart_explore_node = OpsiScheduling._run_smart_explore_node.__get__(self.runner)
+        state = dict(
+            reset=RESET_CYCLE, next=[len(SMART_EXPLORE_ROUTES[0]), 0, 0],
+            second_started=False, second_decided=False, phase='explore', attempts=0,
+            deferred=[[143, 144], [], []],
+        )
+        self.runner._save_smart_explore_state(state)
+        self.assertIsNone(self.runner.config.cross_get('OpsiScheduling.Storage.Storage.SuppressedZones'))
+
+        outcomes = {143: 'uncleared', 144: 'cleared', 155: 'cleared'}
+        visited = []
+        with patch(
+            'module.os.tasks.smart_explore.explore_normal_zone_with_port_retry',
+            side_effect=lambda runner, zone, cb: visited.append(zone) or outcomes[zone],
+        ):
+            # 第 1 步：启动第 1 轮重打并处理 143（仍未过）
+            self.assertTrue(self.decide(coins=48584, ap=1053))
+            self.assertEqual(visited, [143])
+            self.assertEqual(self.runner._get_smart_explore_state()['retry']['queue'], [144])
+
+            # 第 2 步：重打 144 成功，143 转入 final_deferred，此时已确认压制 29 图（未满 30）
+            self.assertTrue(self.decide(coins=48584, ap=1053))
+            self.assertEqual(visited, [143, 144])
+            mid = self.runner._get_smart_explore_state()
+            self.assertNotIn('retry', mid)
+            self.assertEqual(mid['final_deferred'], [143])
+            self.assertIsNone(self.runner.config.cross_get('OpsiScheduling.Storage.Storage.SuppressedZones'))
+
+            # 第 3 步：1360 判定不整轮启动第 2 轮，但自动从第 2 轮借 1 张 155 凑够 30 压制海域
+            self.assertTrue(self.decide(coins=48584, ap=1053))
+            self.assertEqual(visited, [143, 144, 155])
+            after_topup = self.runner._get_smart_explore_state()
+            self.assertFalse(after_topup['second_started'])
+            self.assertTrue(after_topup['second_decided'])
+            self.assertEqual(after_topup['next'], [len(SMART_EXPLORE_ROUTES[0]), 1, 0])
+            self.assertEqual(
+                self.runner.config.cross_get('OpsiScheduling.Storage.Storage.SuppressedZones'),
+                {'reset': RESET_CYCLE, 'count': 30},
+            )
+
+            # 第 4 步：满 30 图后不再继续消耗第 2 轮剩余海域，先回 NY 港让位给其他大世界任务
+            self.assertTrue(self.decide(coins=48584, ap=1053))
+            self.runner.globe_goto.assert_called_once_with(0)
+            self.runner._execute_hazard1_leveling.assert_not_called()
+
+            # 第 5 步：无其他任务切换时正常进入侵蚀 1 练级
+            self.assertTrue(self.decide(coins=48584, ap=1053))
+            self.runner._execute_hazard1_leveling.assert_called_once()
+            self.assertEqual(visited, [143, 144, 155])
+
+    def test_final_retry_multipass_unlocks_neighbors_and_skips_persistent_failures(self):
+        # 复现新建 Text Document.txt：三轮结束后合并重打，106 首轮仍锁、102 打通后第 2 轮自动解锁并打通 106，
+        # 持续失败的 143 记入 skipped，正常写入本月 100% 且事件补扫自动跳过 143
+        state = dict(
+            reset=RESET_CYCLE,
+            next=[len(r) for r in SMART_EXPLORE_ROUTES],
+            second_started=True, second_decided=True, phase='explore', attempts=0,
+            final_deferred=[143], deferred=[[], [], [106, 102]],
+        )
+        self.runner._save_smart_explore_state(state)
+        self.runner.config.cross_set(SMART_EXPLORE_CONFIG + 'EventCleanup', True)
+        self.runner._run_explore_cleanup = Mock(
+            side_effect=lambda max_zones=None: self.runner.config.__setattr__(
+                'OpsiExploreCleanup_State',
+                dict(self.runner.config.OpsiExploreCleanup_State, phase='done'),
+            )
+        )
+
+        seq = iter([
+            (143, 'uncleared'),
+            (106, 'locked'),
+            (102, 'cleared'),
+            (106, 'cleared'),
+        ])
+
+        def fake_explore(runner, zone, cb):
+            expected_zone, result = next(seq)
+            self.assertEqual(zone, expected_zone)
+            return result
+
+        with patch('module.os.tasks.smart_explore.explore_normal_zone_with_port_retry', side_effect=fake_explore):
+            for _ in range(4):
+                self.assertTrue(self.decide())
+            mid = self.runner._get_smart_explore_state()
+            self.assertNotIn('retry', mid)
+            self.assertEqual(mid['skipped'], [143])
+
+            # 全部重打结束后进入补扫收尾，写入本月 100% 与 skipped，补扫队列排除 143 后回 NY 港完成
+            self.assertTrue(self.decide())
+
+        self.assertEqual(self.runner.config.cross_get('OpsiExplore.OpsiExplore.ExploreProgress'), '已完成百分之100.00')
+        self.assertEqual(
+            self.runner.config.cross_get('OpsiExplore.OpsiExplore.MeowfficerCleanupState'),
+            {'reset': RESET_CYCLE, 'phase': 'done', 'skipped': [143]},
+        )
+        cleanup_order = self.runner.config.OpsiExploreCleanup_State['order']
+        self.assertNotIn(143, cleanup_order)
+        self.assertIn(102, cleanup_order)
+        self.assertIn(106, cleanup_order)
+        self.assertEqual(len(cleanup_order), len(SMART_EXPLORE_ZONES) - 1)
+        done_state = self.runner._get_smart_explore_state()
+        self.assertEqual(done_state['phase'], 'done')
+        self.assertEqual(done_state['skipped'], [143])
+        self.assertEqual(
+            self.runner.config.cross_get(SMART_EXPLORE_CONFIG + 'Progress'),
+            f'已开荒 {len(SMART_EXPLORE_ZONES) - 1}/{len(SMART_EXPLORE_ZONES)}（跳过 1），阶段：已完成',
+        )
+
+    def test_retry_queue_interruption_preserves_head_zone_for_resume(self):
+        state = dict(
+            reset=RESET_CYCLE, next=[len(SMART_EXPLORE_ROUTES[0]), 0, 0],
+            second_started=False, second_decided=False, phase='explore', attempts=0,
+            deferred=[[143, 144], [], []],
+        )
+        self.runner._save_smart_explore_state(state)
+        with patch(
+            'module.os.tasks.smart_explore.explore_normal_zone_with_port_retry',
+            side_effect=ActionPointLimit(total=0),
+        ):
+            with self.assertRaises(ActionPointLimit):
+                self.decide()
+        interrupted = self.runner._get_smart_explore_state()
+        self.assertNotIn('deferred', interrupted)
+        self.assertEqual(interrupted['retry']['queue'], [143, 144])
+        self.assertEqual(interrupted['retry']['stage'], 0)
 
     def test_ap_exhaustion_keeps_zone_checkpoint_for_resume(self):
         state = self.state(first=False)

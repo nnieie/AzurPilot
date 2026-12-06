@@ -1,4 +1,4 @@
-/* 调度程序编辑页占满整个内容区：清空外层内边距，外壳不滚动，内容区自身撑满 100% 视口高度 */
+/* 调度器编辑页占满整个内容区：清空外层内边距，外壳不滚动，内容区自身撑满 100% 视口高度 */
 .app-shell:has(.program-editor) {
   height: var(--viewport-height);
   overflow: hidden;
@@ -43,26 +43,12 @@
   background: transparent;
 }
 
-/* 新版主题的编辑区与顶栏共用左侧基线和轮廓，避免玻璃面板出现突兀的直角。 */
-:root:is([data-theme='light'], [data-theme='dark']) .program-editor {
-  width: calc(100% - 24px);
-  margin-left: 24px;
-  border-radius: var(--theme-topbar-radius, 8px) 0 0 var(--theme-topbar-radius, 8px);
-}
-
-@media (max-width: 950px) {
-  :root:is([data-theme='light'], [data-theme='dark']) .program-editor {
-    width: calc(100% - 12px);
-    margin-left: 12px;
-  }
-}
-
 .program-toolbar, .program-toolbar>div, .program-actions, .program-subtoolbar {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .program-toolbar {justify-content:space-between; padding:8px 16px; background:var(--program-chrome); border-bottom:1px solid var(--border,#d7dce3); flex-shrink:0; -webkit-backdrop-filter:var(--theme-surface-filter); backdrop-filter:var(--theme-surface-filter)}
 .program-toolbar h1 {font-size:18px; margin:0 0 2px}.program-toolbar small {color:var(--muted); font-size:11px}
-.program-editor input, .program-editor select, .program-editor textarea {max-width:100%; min-width:0; padding:6px 8px; border:1px solid var(--border, #d7dce3); background:var(--surface-muted, var(--program-panel)); color:var(--text); border-radius:7px; font-size:12px}
 .program-subtoolbar {padding:6px 16px; background:var(--program-chrome); border-bottom:1px solid var(--border,#d7dce3); flex-shrink:0; -webkit-backdrop-filter:var(--theme-surface-filter); backdrop-filter:var(--theme-surface-filter)}
-.program-subtoolbar>input {max-width:180px}.program-subtoolbar select {max-width:200px}
+.program-extra-actions-list {z-index:100; display:flex; flex-wrap:wrap; gap:6px; width:min(340px, calc(100vw - 16px)); max-height:var(--radix-popover-content-available-height); overflow-y:auto; padding:10px; background:var(--surface, #fff); border:1px solid var(--border); border-radius:7px; box-shadow:0 8px 24px rgb(0 0 0 / .2)}
+.program-subtoolbar>input {max-width:180px}.program-subtoolbar>[data-slot=select-trigger] {max-width:200px}
 .program-editor .button {font-size:12px; min-height:30px; padding:5px 9px; display:inline-flex; align-items:center; gap:5px}
 
 /* 编辑区工作台：作为全屏舞台容器，画布全屏铺底，控件悬浮在画布上方 */
@@ -281,7 +267,7 @@
 .program-properties p {font-size:12px; line-height:1.65}
 .program-json {width:100%; font:11px/1.55 var(--theme-font-mono, "JetBrains Mono", Consolas, monospace); min-height:72px; max-height:none; resize:vertical; overflow:visible; box-sizing:border-box}
 .program-priority-row {display:flex; align-items:center; gap:4px; padding:4px 0; font-size:11px}.program-priority-row span {flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis}.program-priority-row button {padding:3px; background:none; border:0; color:var(--text); cursor:pointer}.program-priority-row button:disabled {opacity:.3}
-.program-connect {margin-top:14px; font-size:11px}.program-connect summary {cursor:pointer; margin-bottom:10px}.program-file input {display:none}
+.program-connect {margin-top:14px; font-size:11px}.program-connect summary {cursor:pointer; margin-bottom:10px}
 
 /* 原调度业务流程引导条：悬浮在画布上方顶部 */
 .program-default-guide {
@@ -523,10 +509,6 @@
 .program-sim-params-content label input {
   width: 100%;
   padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--input-bg, transparent);
-  color: var(--text);
   font-size: 12px;
   box-sizing: border-box;
 }
@@ -628,53 +610,6 @@
   opacity: 0.5 !important;
 }
 
-/* Minimal 与 Extreme 紧凑主题：禁用模糊材质，统一使用纯色实体面板 */
-[data-theme='minimal'] .program-library,
-[data-theme='minimal'] .program-properties,
-[data-theme='minimal'] .program-console,
-[data-theme='minimal'] .program-mobile-panels,
-[data-theme='minimal'] .program-default-guide,
-[data-theme='extreme'] .program-library,
-[data-theme='extreme'] .program-properties,
-[data-theme='extreme'] .program-console,
-[data-theme='extreme'] .program-mobile-panels,
-[data-theme='extreme'] .program-default-guide {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  background: var(--program-panel) !important;
-}
-
-/* 紧凑主题沿用全站的平面、直角语言，避免编辑区独自出现悬浮玻璃卡片。 */
-:root[data-theme='minimal'] .program-card,
-:root[data-theme='minimal'] .program-library,
-:root[data-theme='minimal'] .program-properties,
-:root[data-theme='minimal'] .program-console,
-:root[data-theme='minimal'] .program-default-guide,
-:root[data-theme='minimal'] .program-editor .react-flow__controls,
-:root[data-theme='minimal'] .program-editor .react-flow__minimap,
-:root[data-theme='extreme'] .program-card,
-:root[data-theme='extreme'] .program-library,
-:root[data-theme='extreme'] .program-properties,
-:root[data-theme='extreme'] .program-console,
-:root[data-theme='extreme'] .program-default-guide,
-:root[data-theme='extreme'] .program-editor .react-flow__controls,
-:root[data-theme='extreme'] .program-editor .react-flow__minimap {
-  box-shadow: none !important;
-}
-:root[data-theme='extreme'] .program-card,
-:root[data-theme='extreme'] .program-card-heading,
-:root[data-theme='extreme'] .program-library,
-:root[data-theme='extreme'] .program-properties,
-:root[data-theme='extreme'] .program-console,
-:root[data-theme='extreme'] .program-default-guide,
-:root[data-theme='extreme'] .program-editor .react-flow__controls,
-:root[data-theme='extreme'] .program-editor .react-flow__minimap,
-:root[data-theme='extreme'] .program-editor input,
-:root[data-theme='extreme'] .program-editor select,
-:root[data-theme='extreme'] .program-editor textarea {
-  border-radius: 0 !important;
-}
-
 /* 当右侧调试面板展开时，小地图自动向左退避 */
 .program-workspace:has(.program-console.open) .react-flow__minimap {
   right: 468px !important;
@@ -730,16 +665,12 @@
   font-weight: 600;
   color: var(--muted);
 }
-.program-card-configs input, .program-card-configs select {
+.program-card-configs :is([data-slot=input], [data-slot=select-trigger]) {
   width: 100%;
   height: 28px;
   min-height: 28px;
   padding: 3px 8px;
-  border-radius: 6px;
   font-size: 12px;
-  color: var(--text);
-  background: var(--surface, var(--program-panel));
-  border: 1px solid var(--border);
 }
 .program-card-configs .program-card-checkbox {
   display: flex;
@@ -757,11 +688,10 @@
   justify-content: space-between;
   width: 100%;
 }
-.program-card-configs .program-card-checkbox input {
+.program-card-configs .program-card-checkbox [data-slot=checkbox] {
   width: 15px;
   height: 15px;
   min-height: 0;
-  accent-color: var(--card-color);
   cursor: pointer;
 }
 .program-card-resource-note {
@@ -844,21 +774,13 @@
   padding: 2px 6px;
   font-size: 12px;
   text-align: right;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface, var(--program-panel));
-  color: var(--text);
 }
-.program-port-control select {
+.program-port-control [data-slot=select-trigger] {
   width: 92px;
   height: 24px;
   min-height: 24px;
   padding: 1px 4px;
   font-size: 11px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface, var(--program-panel));
-  color: var(--text);
 }
 .program-port-badge {
   font-size: 10px;
@@ -898,33 +820,21 @@
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
-  .program-mobile-panels .button {
+  .program-mobile-panels [data-slot=button] {
     flex: 1;
     min-height: 32px;
     justify-content: center;
     font-size: 12px;
     border-radius: 6px;
   }
-  .program-mobile-panels .button.active {
+  .program-mobile-panels [data-slot=button].active {
     background: var(--accent, #3b82f6) !important;
     color: #fff !important;
     border-color: var(--accent, #3b82f6) !important;
     font-weight: 600;
   }
-  .program-subtoolbar {
-    overflow-x: auto;
-    flex-wrap: nowrap !important;
-    padding: 6px 12px;
-    gap: 6px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .program-subtoolbar::-webkit-scrollbar {
-    display: none;
-  }
-  .program-subtoolbar > * {
-    flex-shrink: 0;
-  }
+  .program-subtoolbar {padding:6px 12px; gap:6px; position:relative; z-index:40}
+  .program-subtoolbar > input, .program-subtoolbar > [data-slot=select-trigger] {flex:1 1 100px; min-width:0}
   .program-toolbar {
     padding: 8px 12px;
     gap: 6px;
@@ -938,8 +848,9 @@
   .program-actions {
     gap: 6px;
   }
-  .program-actions .button {
+  .program-actions [data-slot=button] {
     padding: 4px 8px;
+    height: 28px;
     min-height: 28px;
     font-size: 11px;
   }
@@ -978,7 +889,7 @@
     border-radius: 8px;
   }
   .program-properties input,
-  .program-properties select,
+  .program-properties [data-slot=select-trigger],
   .program-properties textarea {
     min-height: 34px;
     font-size: 13px;
@@ -989,22 +900,6 @@
     position: relative;
   }
   /* 三态展示：画布、卡片库、属性面板 */
-  .program-workspace.mobile-canvas .program-library,
-  .program-workspace.mobile-canvas .program-properties {
-    display: none !important;
-  }
-  .program-workspace.mobile-library .program-properties {
-    display: none !important;
-  }
-  .program-workspace.mobile-library .program-library {
-    display: flex !important;
-  }
-  .program-workspace.mobile-properties .program-library {
-    display: none !important;
-  }
-  .program-workspace.mobile-properties .program-properties {
-    display: flex !important;
-  }
   .program-default-guide {
     display: none;
   }

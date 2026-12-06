@@ -1,3 +1,4 @@
+/* 面板外壳与概要 */
 .fleet-technology {
   --ft-line: var(--theme-border);
   background: var(--theme-surface-bg);
@@ -17,20 +18,41 @@
 .ft-summary p:first-of-type b { font-size: var(--fleet-font-metric, 24px); font-variant-numeric: tabular-nums; }
 .ft-summary small { color: var(--theme-muted); font-size: var(--fleet-font-note, 12px); line-height: 1.6; }
 .ft-draft-label { margin-left: 10px; padding: 3px 6px; background: var(--theme-warning-soft); color: var(--theme-warning); border-radius: var(--theme-radius-control); font-size: var(--fleet-font-note, 12px); }
-.fleet-technology button { font-family: inherit; }
-.fleet-technology button:focus-visible, .fleet-technology a:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
-.fleet-technology button:disabled { opacity: .5; cursor: default; }
-.ft-filters { border: 1px solid var(--ft-line); border-radius: var(--theme-radius-control); background: var(--theme-plate-bg); }
-.ft-filter-row { display: flex; border-bottom: 1px solid var(--ft-line); min-height: 44px; }
-.ft-filter-row:first-child > strong { border-start-start-radius: var(--theme-radius-control); }
-.ft-filter-row:last-child { border: 0; }
-.ft-filter-row:last-child > strong { border-end-start-radius: var(--theme-radius-control); }
-.ft-filter-row > strong { flex: 0 0 112px; display: flex; align-items: center; justify-content: center; background: var(--theme-inset-bg); color: var(--theme-muted); font-size: var(--fleet-font-body, 13px); font-weight: 600; padding: 8px; text-align: center; }
-.ft-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 8px; }
-.ft-chips button { border: 1px solid var(--theme-border); border-radius: var(--theme-radius-control); background: var(--theme-control-bg); color: var(--theme-text); padding: 7px 11px; font-size: var(--fleet-font-body, 13px); font-weight: 500; line-height: 1.5; cursor: pointer; }
-.ft-chips button:hover:not(:disabled) { border-color: var(--theme-accent); background: var(--theme-accent-soft); }
-.ft-chips button[aria-pressed=true], .ft-chips button[aria-expanded=true] { background: var(--theme-accent-soft); border-color: var(--theme-accent); color: var(--theme-accent); }
-.ft-chips button[aria-selected=true] { background: var(--theme-primary-bg); border-color: var(--theme-primary-bg); color: var(--theme-on-accent); }
+/* Lead with recorded progress; catalog limits and maintenance remain secondary. */
+.ft-overview { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.5fr); align-items: center; gap: 24px; }
+.ft-earned { display: grid; gap: 8px; }
+.ft-earned > span { font-size: 13px; font-weight: 600; }
+.ft-earned > strong { font-size: 32px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ft-earned > small { font-size: 12px; color: var(--theme-muted); }
+.ft-progress-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ft-progress-metrics > div { display: grid; gap: 8px; padding: 12px; background: var(--theme-inset-bg); border-radius: var(--theme-radius-control); }
+.ft-progress-metrics > div > span { color: var(--theme-muted); font-size: 12px; }
+.ft-progress-metrics strong { font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ft-progress-metrics strong small { color: var(--theme-muted); font-size: 12px; font-weight: 400; }
+.ft-guide > summary { width: fit-content; cursor: pointer; color: var(--theme-accent); font-size: 12px; }
+.ft-guide-content { display: grid; gap: 12px; padding: 16px; margin-top: 8px; border-radius: var(--theme-radius-control); background: var(--theme-inset-bg); font-size: 13px; }
+.ft-guide-content p { margin: 4px 0 0; color: var(--theme-muted); line-height: 1.6; }
+.ft-secondary-tools { padding-bottom: 12px; border-bottom: 1px solid var(--ft-line); }
+.ft-quick-views { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ft-quick-views > strong { margin-right: 4px; font-size: 13px; font-weight: 600; }
+.ft-view-count { font-size: 12px; color: var(--theme-muted); font-variant-numeric: tabular-nums; }
+.ft-point-cap { color: var(--theme-muted); font-size: 12px; white-space: nowrap; }
+.ft-table-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.ft-table-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.ft-table-heading p { color: var(--theme-muted); font-size: 12px; margin: 0; }
+@media (max-width: 800px) {
+  .ft-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ft-progress-metrics { gap: 8px; }
+  .ft-progress-metrics > div { padding: 8px; }
+  .ft-progress-metrics strong { font-size: 20px; }
+  .ft-quick-views > strong { flex-basis: 100%; }
+}
+/* 只管页面自写的原生按钮，放过带 data-slot 标记的 shadcn 组件按钮 */
+.fleet-technology button:not([data-slot]) { font-family: inherit; }
+.fleet-technology button:not([data-slot]):focus-visible, .fleet-technology a:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+.fleet-technology button:not([data-slot]):disabled { opacity: .5; cursor: default; }
+/* 筛选区 */
+/* 工具行与保存栏 */
 .ft-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .ft-savebar { padding: 12px; background: var(--theme-inset-bg); border: 1px solid var(--ft-line); border-radius: var(--theme-radius-control); }
 .ft-savebar small { flex-basis: 100%; color: var(--theme-muted); font-size: var(--fleet-font-note, 12px); line-height: 1.6; }
@@ -39,38 +61,96 @@
 .ft-search > span { color: var(--theme-muted); font-size: var(--fleet-font-note, 12px); }
 .ft-state-legend { margin-left: auto; }
 .ft-edit-hint { margin: 0; color: var(--theme-muted); font-size: var(--fleet-font-note, 12px); line-height: 1.6; }
-.ft-table-wrap { min-width: 0; max-width: 100%; max-height: 70dvh; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--ft-line); border-radius: var(--theme-radius-control); background: var(--theme-surface); isolation: isolate; }
-.ft-table-wrap table { width: 100%; min-width: 1000px; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: var(--fleet-font-body, 13px); }
-.ft-table-wrap thead { position: sticky; top: 0; z-index: 1; }
-.ft-table-wrap th { padding: 9px 8px; background: var(--theme-surface-muted); color: var(--theme-muted); text-align: center; font-weight: 600; border-right: 1px solid var(--ft-line); border-bottom: 1px solid var(--ft-line); }
-.ft-table-wrap thead tr:first-child th { font-size: inherit; }
-.ft-table-wrap .ft-sort { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: none; border: 0; color: inherit; padding: 2px 0; font-size: inherit; font-weight: 600; cursor: pointer; }
-.ft-sort span { font-size: var(--fleet-font-note, 12px); opacity: .65; }
-.ft-table-wrap th[aria-sort=ascending], .ft-table-wrap th[aria-sort=descending] { color: var(--theme-accent); }
-.ft-table-wrap th[aria-sort=ascending] .ft-sort span, .ft-table-wrap th[aria-sort=descending] .ft-sort span { opacity: 1; }
-.ft-table-wrap td { padding: 7px 9px; border-right: 1px solid var(--ft-line); border-bottom: 1px solid var(--ft-line); text-align: center; font-variant-numeric: tabular-nums; background: var(--theme-surface); }
-.ft-table-wrap tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--theme-accent) 3%, var(--theme-surface)); }
-.ft-table-wrap td.ft-name { text-align: left; min-width: 130px; }
+/* 表格区 */
+.ft-table-wrap { min-width: 0; max-width: 100%; border: 1px solid var(--ft-line); border-radius: var(--theme-radius-control); background: var(--theme-surface); isolation: isolate; }
+/* 限高 70dvh 让长表在容器内滚，不把整页撑高 */
+.ft-table-wrap > [data-slot=table-container] { max-height: 70dvh; overflow: auto; overscroll-behavior: contain; }
+.ft-table-wrap [data-slot=table-header] { background: var(--theme-surface-muted); }
+.ft-table-wrap [data-slot=table-head] { color: var(--theme-muted); }
+.ft-table-wrap [data-slot=table-head][aria-sort=ascending], .ft-table-wrap [data-slot=table-head][aria-sort=descending] { color: var(--theme-accent); }
+/* 固定表头的边线随表头移动，避免折叠边框留下能看到表体的缝隙。 */
+.fleet-technology .ft-table-wrap table { border-collapse: separate; border-spacing: 0; }
+.fleet-technology .ft-table-wrap th {
+  background: var(--theme-surface-muted);
+  border-bottom: 1px solid var(--ft-line);
+}
+.fleet-technology .ft-table-wrap tbody > tr:not(:last-child) > td { border-bottom: 1px solid var(--theme-text); }
+/* 等宽数字让数值列上下对齐 */
+.ft-table-wrap td { font-variant-numeric: tabular-nums; }
+.ft-table-wrap td.ft-name { min-width: 130px; }
 .ft-name a { color: inherit; text-decoration: none; }
 .ft-name a:hover { text-decoration: underline; }
+/* 稀有度色与主题文本色按比例混合，深浅两套主题下都可读 */
 .ft-table-wrap td.ft-rarity-N { color: var(--theme-muted); }
 .ft-table-wrap td.ft-rarity-R { color: color-mix(in srgb, #0879d9 75%, var(--theme-text)); }
 .ft-table-wrap td.ft-rarity-SR { color: color-mix(in srgb, #8b39d2 75%, var(--theme-text)); }
 .ft-table-wrap td.ft-rarity-SSR, .ft-table-wrap td.ft-rarity-PR { color: color-mix(in srgb, #b8860b 75%, var(--theme-text)); }
 .ft-table-wrap td.ft-rarity-UR, .ft-table-wrap td.ft-rarity-DR { color: color-mix(in srgb, #b04f91 75%, var(--theme-text)); }
-.ft-table-wrap tbody tr td.ft-marked, .ft-table-wrap tbody tr td.ft-point.ft-state-finished { background: #87f6d6; }
-.ft-table-wrap tbody tr td.ft-awakening-pending { background: #ffd096; }
-.ft-awakening-pending .ft-mark { color: #8b4300; }
+.ft-technology-table tbody td:is(.ft-marked, .ft-state-finished) { background: var(--theme-success-soft); }
+.ft-technology-table tbody td.ft-awakening-pending { background: var(--theme-warning-soft); }
+.ft-technology-table tbody td:is(.ft-marked, .ft-state-finished, .ft-awakening-pending),
+.ft-technology-table tbody td:is(.ft-marked, .ft-state-finished, .ft-awakening-pending) .ft-mark { color: var(--theme-text); }
+.ft-technology-table tbody td button:disabled { opacity: 1; }
 .ft-point-value { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 27px; }
 .ft-mark { font-size: var(--fleet-font-note, 12px); font-weight: 700; color: var(--theme-muted); }
-.ft-state-finished .ft-mark, .ft-marked .ft-mark { color: #13775f; }
-.ft-table-wrap td.ft-point, .ft-table-wrap td.ft-unlock, .ft-table-wrap td.ft-flag { padding: 0; }
-.ft-milestone-button { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 43px; border: 0; padding: 7px 9px; background: transparent; color: inherit; font-size: inherit; }
-.fleet-technology .ft-milestone-button:disabled { opacity: 1; color: inherit; }
-.ft-milestone-button:not(:disabled) { cursor: pointer; border-radius: var(--theme-radius-control); }
-.ft-milestone-button:not(:disabled):hover { outline: 1px solid var(--theme-focus); outline-offset: -2px; }
+/* 未保存修改的行：左缘用内嵌阴影画一条警示色 */
 .ft-table-wrap .ft-modified td:first-child { box-shadow: inset 3px 0 var(--theme-warning); }
 .ft-table-wrap .ft-target { outline: 2px solid var(--theme-focus); outline-offset: -2px; }
+/* Technology has one scrollport for both axes; its range control remains above it. */
+.ft-technology-table { container: ft-technology-table / inline-size; }
+.ft-technology-table > [data-slot=table-container] {
+  overscroll-behavior-y: auto;
+  scroll-padding: calc(var(--ft-header-height, 76px) + 8px) 8px 8px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .ft-technology-table > [data-slot=table-container] {
+    scrollbar-color: var(--theme-scrollbar-thumb) var(--theme-surface);
+  }
+}
+.ft-technology-table > [data-slot=table-container]::-webkit-scrollbar { width: 12px; height: 12px; }
+.ft-technology-table > [data-slot=table-container]::-webkit-scrollbar-track { background: var(--theme-surface); }
+.ft-technology-table > [data-slot=table-container]::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  min-width: 28px;
+  background: var(--theme-scrollbar-thumb);
+  border-radius: 8px;
+}
+.ft-technology-table > [data-slot=table-container]::-webkit-scrollbar-corner { background: var(--theme-surface); }
+.fleet-technology .ft-technology-table table { font-size: 13px; }
+.fleet-technology .ft-technology-table th,
+.fleet-technology .ft-technology-table td { padding: 4px 6px; }
+.fleet-technology .ft-technology-table th button,
+.fleet-technology .ft-technology-table td button { padding-inline: 6px; font-size: 13px; }
+.fleet-technology .ft-technology-table th button { gap: 4px; padding-inline: 4px; }
+.fleet-technology .ft-technology-table th,
+.fleet-technology .ft-technology-table th button,
+.fleet-technology .ft-technology-table td.ft-description,
+.fleet-technology .ft-technology-table td.ft-name,
+.fleet-technology .ft-technology-table td.ft-unlock,
+.fleet-technology .ft-technology-table td.ft-unlock button { white-space: normal; }
+.fleet-technology .ft-technology-table th button,
+.fleet-technology .ft-technology-table td.ft-unlock button { height: auto; min-height: 32px; line-height: 1.3; }
+.fleet-technology .ft-technology-table th button > span:last-child,
+.fleet-technology .ft-technology-table td.ft-unlock button > .ft-mark { flex-shrink: 0; }
+.fleet-technology .ft-technology-table .ft-long-head button > span:first-child { min-width: 4em; }
+.fleet-technology .ft-technology-table td.ft-unlock { min-width: 100px; }
+.fleet-technology .ft-technology-table td.ft-unlock button { width: 100%; }
+.ft-technology-table td.ft-name a { display: block; max-width: 160px; overflow-wrap: anywhere; }
+.fleet-technology .ft-technology-table tbody > tr:not(:last-child) > td { border-bottom-color: var(--ft-line); }
+.ft-technology-table tbody > tr:nth-child(even) { --ft-row-bg: color-mix(in srgb, var(--theme-surface-muted) 60%, var(--theme-surface)); }
+.ft-technology-table tbody > tr:hover { --ft-row-bg: var(--theme-surface-muted); }
+.ft-technology-table tbody > tr > td { background: var(--ft-row-bg, var(--theme-surface)); }
+@container ft-technology-table (min-width: 560px) {
+  /* Bound the pinned column while keeping full names visible. */
+  .ft-technology-table > [data-slot=table-container] { scroll-padding-inline-start: 178px; }
+  .ft-technology-table .ft-name-head,
+  .ft-technology-table td.ft-name { position: sticky; inset-inline-start: 0; }
+  .ft-technology-table .ft-name-head { z-index: 2; }
+  .ft-technology-table td.ft-name { z-index: 1; }
+  .ft-technology-table .ft-modified td.ft-name { box-shadow: inset 3px 0 var(--theme-warning); }
+  .ft-technology-table .ft-target td.ft-name { outline: 2px solid var(--theme-focus); outline-offset: -2px; }
+}
+/* 加成计算 */
 .ft-bonuses { padding: 16px; background: var(--theme-plate-bg); border: 1px solid var(--ft-line); border-radius: var(--theme-radius-control); }
 .ft-bonuses h2 { font-size: var(--fleet-font-heading, 15px); margin: 0 0 12px; }
 .ft-bonuses h3 { font-size: var(--fleet-font-body, 13px); }
@@ -82,9 +162,8 @@
 .fleet-technology footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: var(--theme-muted); font-size: var(--fleet-font-note, 12px); }
 .fleet-technology footer small { font-size: inherit; }
 .fleet-technology footer a { color: inherit; }
+/* 窄屏：外壳内边距与筛选区收紧 */
 @media (max-width: 800px) {
   .fleet-technology { padding: 16px; }
-  .ft-filter-row > strong { flex-basis: 86px; }
-  .ft-chips button { padding: 7px 9px; }
   .ft-state-legend { margin-left: 0; }
 }

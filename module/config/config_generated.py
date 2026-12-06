@@ -335,6 +335,7 @@ class GeneratedConfig:
     Campaign_UseClearMode = True
     Campaign_UseFleetLock = True
     Campaign_UseAutoSearch = True
+    Campaign_MultipleSortiesCount = 0
     Campaign_ContinueAfterRestart = False
     Campaign_Use2xBook = False
     Campaign_AmbushEvade = True
@@ -343,6 +344,9 @@ class GeneratedConfig:
 
     # 配置组 `OperationHandover`
     OperationHandover_Count = 1
+    OperationHandover_DailyRunCount = 1
+    OperationHandover_DailyRunCountUsed = 0
+    OperationHandover_DailyRunCountRecord = datetime.datetime(2020, 1, 1, 0, 0)
     OperationHandover_AutoSupplementTime = False
     OperationHandover_UseHandoverBook = False
     OperationHandover_ConsumeAllBook = False  # True, False
@@ -460,6 +464,7 @@ class GeneratedConfig:
     GemsFarming_VanguardLevelMax = 125
 
     # 配置组 `EventGeneral`
+    EventGeneral_UnifiedEvent = 'campaign_main'  # campaign_main
     EventGeneral_PtLimit = 0
     EventGeneral_TimeLimit = datetime.datetime(2023, 1, 1, 0, 0)
 
@@ -492,9 +497,6 @@ class GeneratedConfig:
     # 配置组 `Coalition`
     Coalition_Mode = 'hard'  # easy, normal, hard, sp, ex
     Coalition_Fleet = 'single'  # single, multi
-
-    # 配置组 `CoalitionScuttle`
-    CoalitionScuttle_Sacrifice = 'vanguard'  # vanguard, flagship, vanguard_flagship
 
     # 配置组 `EventShop`
     EventShop_UnlockSSRShip = True
@@ -925,6 +927,10 @@ class GeneratedConfig:
     # 配置组 `IslandPlan`
     IslandPlan_Season = 'spring'  # spring, summer, autumn, winter
 
+    # 配置组 `IslandDirectProduction`
+    IslandDirectProduction_Enable = False
+    IslandDirectProduction_Cursors = {}
+
     # 配置组 `IslandFarm`
     IslandFarm_Positions = 3  # 1, 2, 3, 4
     IslandFarm_WorkerFilter = 'WorkerJuu'
@@ -977,19 +983,21 @@ class GeneratedConfig:
     IslandFishery_MinTuna = 0
     IslandFishery_MinSalmon = 0
     IslandFishery_MinRedSeaBream = 0
+    IslandFishery_MinBlackPorgy = 0
     IslandFishery_MinYellowfinTuna = 50
     IslandFishery_MinSeaCucumber = 50
     IslandFishery_MinFreshwaterFishMeat = 0
     IslandFishery_MinSaltwaterFishMeat = 0
     IslandFishery_PlantYellowfinTuna = 3  # 0, 1, 2, 3
-    IslandFishery_DefaultFish = 'yellowfin_tuna'  # shell, catfish, koi_carp, common_carp, shrimp, crayfish, bass, crab, squid, mackerel, tuna, salmon, red_sea_bream, yellowfin_tuna, sea_cucumber
+    IslandFishery_DefaultFish = 'yellowfin_tuna'  # shell, catfish, koi_carp, common_carp, shrimp, crayfish, bass, crab, squid, mackerel, tuna, salmon, red_sea_bream, black_porgy, yellowfin_tuna, sea_cucumber
     IslandFishery_RancherFilter = 'WorkerJuu'
 
     # 配置组 `IslandMine`
     IslandMine_Positions = 1  # 1, 2, 3, 4
     IslandMine_MineSilver = 1  # 0, 1, 2, 3, 4
-    IslandMine_DefaultOre = 'Silver'  # Copper, Aluminium, Iron, Sulphur, Silver
+    IslandMine_DefaultOre = 'Silver'  # Copper, Aluminium, Iron, Sulphur, Silver, Coal
     IslandMine_WorkerFilter = 'WorkerJuu'
+    IslandMine_MinCoal = 0
     IslandMine_MinCopper = 50
     IslandMine_MinAluminium = 50
     IslandMine_MinIron = 50
@@ -999,11 +1007,12 @@ class GeneratedConfig:
     # 配置组 `IslandForest`
     IslandForest_Positions = 1  # 1, 2, 3, 4
     IslandForest_CutElegant = 1  # 0, 1, 2, 3, 4
-    IslandForest_DefaultWood = 'Elegant'  # Practical, Selected, Elegant
+    IslandForest_DefaultWood = 'Elegant'  # Practical, Selected, Elegant, Raw
     IslandForest_WorkerFilter = 'WorkerJuu'
     IslandForest_MinElegant = 50
     IslandForest_MinPractical = 50
     IslandForest_MinSelected = 50
+    IslandForest_MinRaw = 0
 
     # 配置组 `IslandDailyGather`
     IslandDailyGather_WorkerFilter = ''
@@ -1170,6 +1179,7 @@ class GeneratedConfig:
     IslandBusiness_Batch2Shops = [2, 4]  # 1, 2, 3, 4, 5
     IslandBusiness_SeasonalReplaceEnabled = True  # True, False
     IslandBusiness_SeasonalThreshold = 7
+    IslandBusiness_FillEmptySlots = False  # True, False
 
     # 配置组 `IslandBusinessShop1`
     IslandBusinessShop1_Char1 = 'None'  # None, WorkerJuu, Cheshire, YingSwei, Saratoga, Akashi, NewJersey, Tashkent, LeMalin, Shimakaze, Amagi_chan, Unicorn, ChaoHo, ChenHai, WilliamDPorter, Helena, Friedrich, Atago, Yixian, August, Eugen, Hood, Javelin, Laffey, Explorer, Navigator, OceanCrosser, FeiYun, Takao, Anchorage, Belfast, ChangFeng, Mogador, RoyalFortune, DaVinci, Taihou, Nagato, Agir, HwahJah, Argus, Ognevoy
@@ -1185,12 +1195,12 @@ class GeneratedConfig:
     # 配置组 `IslandBusinessShop2`
     IslandBusinessShop2_Char1 = 'None'  # None, WorkerJuu, Cheshire, YingSwei, Saratoga, Akashi, NewJersey, Tashkent, LeMalin, Shimakaze, Amagi_chan, Unicorn, ChaoHo, ChenHai, WilliamDPorter, Helena, Friedrich, Atago, Yixian, August, Eugen, Hood, Javelin, Laffey, Explorer, Navigator, OceanCrosser, FeiYun, Takao, Anchorage, Belfast, ChangFeng, Mogador, RoyalFortune, DaVinci, Taihou, Nagato, Agir, HwahJah, Argus, Ognevoy
     IslandBusinessShop2_Char2 = 'None'  # None, WorkerJuu, Cheshire, YingSwei, Saratoga, Akashi, NewJersey, Tashkent, LeMalin, Shimakaze, Amagi_chan, Unicorn, ChaoHo, ChenHai, WilliamDPorter, Helena, Friedrich, Atago, Yixian, August, Eugen, Hood, Javelin, Laffey, Explorer, Navigator, OceanCrosser, FeiYun, Takao, Anchorage, Belfast, ChangFeng, Mogador, RoyalFortune, DaVinci, Taihou, Nagato, Agir, HwahJah, Argus, Ognevoy
-    IslandBusinessShop2_Product1 = 'None'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
-    IslandBusinessShop2_Product2 = 'None'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
-    IslandBusinessShop2_Product3 = 'None'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
-    IslandBusinessShop2_Product4 = 'None'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
-    IslandBusinessShop2_Product5 = 'None'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
-    IslandBusinessShop2_SeasonalFallback = 'sunny_honey'  # None, spring_flower_tea, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_Product1 = 'None'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_Product2 = 'None'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_Product3 = 'None'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_Product4 = 'None'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_Product5 = 'None'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
+    IslandBusinessShop2_SeasonalFallback = 'sunny_honey'  # None, spring_flower_tea, banana_mango, strawberry_lemon, strawberry_honey, floral_fruity, fruit_paradise, lavender_tea, sunny_honey, watermelon_juice, chrysanthemum_tea, carrot_pear_juice
     IslandBusinessShop2_BoostReplaceFilter = '30 > 20 > strawberry_honey > fruit_paradise > 10'
 
     # 配置组 `IslandBusinessShop3`
@@ -1226,6 +1236,9 @@ class GeneratedConfig:
     # 配置组 `Dock`
     Dock_MinLevel = 1
     Dock_MaxLevel = 125
+    Dock_ScanAttributes = True
+    Dock_ScanSkills = True
+    Dock_OverwriteScan = False
 
     # 配置组 `FleetRotation`
     FleetRotation_Enabled = False
@@ -1286,7 +1299,7 @@ class GeneratedConfig:
     IslandProductionPlanner_Priority = 'pt'  # pt, coins
     IslandProductionPlanner_FillSparePosts = True  # True, False
     IslandProductionPlanner_AutoPositions = True  # True, False
-    IslandProductionPlanner_UnlockedFish = ['shell', 'catfish', 'koi_carp', 'common_carp', 'shrimp', 'crayfish', 'bass', 'crab', 'squid', 'mackerel', 'tuna', 'salmon', 'red_sea_bream', 'yellowfin_tuna', 'sea_cucumber']  # shell, catfish, koi_carp, common_carp, shrimp, crayfish, bass, crab, squid, mackerel, tuna, salmon, red_sea_bream, yellowfin_tuna, sea_cucumber
+    IslandProductionPlanner_UnlockedFish = ['shell', 'catfish', 'koi_carp', 'common_carp', 'shrimp', 'crayfish', 'bass', 'crab', 'squid', 'mackerel', 'tuna', 'salmon', 'red_sea_bream', 'black_porgy', 'yellowfin_tuna', 'sea_cucumber']  # shell, catfish, koi_carp, common_carp, shrimp, crayfish, bass, crab, squid, mackerel, tuna, salmon, red_sea_bream, black_porgy, yellowfin_tuna, sea_cucumber
     IslandProductionPlanner_RescanTechnology = True  # True, False
     IslandProductionPlanner_ScanSeasonTasks = True  # True, False
     IslandProductionPlanner_SeasonTaskTargets = None
@@ -1328,6 +1341,8 @@ class GeneratedConfig:
     EmulatorManagement_ForceScheduledRestart = False
     EmulatorManagement_RestartIntervalHours = 4
     EmulatorManagement_DeepRestartAfterFailures = 0
+    EmulatorManagement_LoggedInElsewhereEnable = False
+    EmulatorManagement_LoggedInElsewhereWaitMinutes = 30
 
     # 配置组 `EmulatorManager`
     EmulatorManager_EnableRemoteSSH = False  # True, False

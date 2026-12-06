@@ -4,7 +4,7 @@ export interface Parameters {
   "launcher.autostart.set": { enabled: boolean }
   "launcher.command.get": { commandId: string }
   "system.ping": Record<string, never>
-  "schema.get": { language?: "zh-CN" | "en-US" | "ja-JP" | "zh-TW" }
+  "schema.get": { language?: "zh-CN" | "en-US" | "ja-JP" | "zh-TW" | "zh-CN-neko" }
   "search.content": { query: string }
   "instances.list": Record<string, never>
   "instances.create": { name: string; source?: string | null; import_file?: string | null; emulator?: { serial: string; package_name: string; server_name: string } | null }
@@ -13,15 +13,16 @@ export interface Parameters {
   "instances.delete": { instance: string; revision: string }
   "config.get": { instance: string }
   "config.export": { instance: string }
-  "config.patch": { instance: string; revision?: string | null; changes: Array<{ path: string; value: unknown }> }
+  "config.patch": { instance: string; revision?: string | null; changes: Array<{ path: string; value: unknown; expected?: unknown }> }
   "fleetTraining.reset": { instance: string; revision: string }
   "overview.get": { instance: string }
   "dock.report": { instance: string }
   "dock.importLegacy": { instance: string; revision: string }
-  "dock.configure": { instance: string; min_level: number; max_level: number }
-  "dock.patch": { instance: string; revision: string; changes: Array<{ id?: number | null; delete?: boolean; group_type?: number | null; name?: string; level?: number; rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; base_rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; extra_exp?: number | null; full_star?: boolean | null; form?: "base" | "retrofit" | null; review?: boolean; source?: string }> }
-  "dock.stageImport": { instance: string; revision: string; ships: Array<{ name: string; level: number; rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; base_rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; extra_exp?: number | null; review?: boolean; source?: string }> }
+  "dock.configure": { instance: string; min_level: number; max_level: number; scan_attributes?: boolean; scan_skills?: boolean; overwrite_scan?: boolean }
+  "dock.patch": { instance: string; revision: string; changes: Array<{ affinity?: number | null; oil?: number | null; power?: number | null; skills?: Array<number | null> | null; base_stats?: { durability?: number; cannon?: number; torpedo?: number; air?: number; reload?: number; antiaircraft?: number; dodge?: number; antisub?: number } | null; detail_updated_at?: string | null; stars?: number | null; max_stars?: number | null; id?: number | null; delete?: boolean; group_type?: number | null; name?: string; level?: number; rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; base_rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; extra_exp?: number | null; full_star?: boolean | null; form?: "base" | "retrofit" | null; review?: boolean; source?: string }> }
+  "dock.stageImport": { instance: string; revision: string; ships: Array<{ affinity?: number | null; oil?: number | null; power?: number | null; skills?: Array<number | null> | null; base_stats?: { durability?: number; cannon?: number; torpedo?: number; air?: number; reload?: number; antiaircraft?: number; dodge?: number; antisub?: number } | null; detail_updated_at?: string | null; stars?: number | null; max_stars?: number | null; name: string; level: number; rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; base_rarity?: "" | "N" | "R" | "SR" | "SSR" | "UR"; extra_exp?: number | null; review?: boolean; source?: string; group_type?: number | null; full_star?: boolean | null; form?: "base" | "retrofit" | null }> }
   "dock.review": { instance: string; revision: string; pending_revision: string; decisions: Array<{ id: string; accept: boolean; ship_id?: number | null }> }
+  "dock.applyPending": { instance: string; revision: string; pending_revision: string }
   "mind.catalog": { instance: string }
   "fleetTech.catalog": { instance: string }
   "fleetTech.report": { instance: string }
@@ -50,7 +51,7 @@ export interface Parameters {
   "opsi.simulator.figure": { instance: string }
   "preview.capture": { instance: string }
   "statistics.refreshLoot": { instance: string }
-  "statistics.report": { instance: string; category?: "resources" | "action" | "opsi" | "commission" | "ships" | "loot" | "research" | "storage"; month?: string | null; days?: number; period?: "day" | "week" | "month"; series?: number; scope?: "series" | "consumable"; task?: string | null; include_series?: boolean }
+  "statistics.report": { instance: string; category?: "resources" | "action" | "opsi" | "commission" | "ships" | "loot" | "research" | "storage"; month?: string | null; days?: number; period?: "day" | "week" | "month"; series?: number; scope?: "series" | "consumable"; task?: string | null; include_series?: boolean; storage_item?: string | null }
   "statistics.resourceFlows": { instance: string; days?: number; start?: string | null; end?: string | null; resource?: string | null; task?: string | null; offset?: number; limit?: number; through_id?: number | null }
   "meowfficer.scoreReport": { instance: string; limit?: number }
   "meowfficer.clearReport": { instance: string }
@@ -72,6 +73,10 @@ export interface Parameters {
   "updater.cancel": Record<string, never>
   "announcement.get": { force?: boolean }
   "background.access": Record<string, never>
+  "plugins.access": Record<string, never>
+  "plugins.list": Record<string, never>
+  "plugins.storage.get": { id: string; instance?: string | null; key: string; action: "get" | "set" | "delete"; value?: unknown }
+  "plugins.storage.write": { id: string; instance?: string | null; key: string; action: "get" | "set" | "delete"; value?: unknown }
   "background.resolve": { url: string }
   "background.gallery.list": Record<string, never>
   "background.gallery.add": { url: string; name?: string }
@@ -79,8 +84,10 @@ export interface Parameters {
   "background.gallery.open": Record<string, never>
   "auth.login": { password?: string }
   "auth.launcher": { ticket: string }
-  "events.subscribe": { instance?: string | null; topics: Array<"instances" | "overview" | "logs" | "preview" | "stock" | "notifications" | "launcher"> }
+  "events.subscribe": { instance?: string | null; topics: Array<"instances" | "overview" | "logs" | "preview" | "stock" | "notifications" | "launcher" | "plugins"> }
 }
+export const webSocketTransport = {"frameBytes": 65536, "requestBytes": 8388608, "responseBytes": 67108864, "dataTopics": ["logs", "preview"]} as const
+export const dataMethods = ["schema.get", "config.get", "config.export", "dock.report", "mind.catalog", "fleetTech.catalog", "fleetTech.report", "mind.plan", "mind.import", "mind.recognize", "scheduler.program.catalog", "scheduler.program.get", "scheduler.program.validate", "scheduler.program.simulate", "logs.get", "opsi.simulator.status", "opsi.simulator.figure", "preview.capture", "statistics.report", "statistics.resourceFlows", "meowfficer.scoreReport", "statistics.resources"] as const
 export interface SchedulerModels {
   ProgramDocument: { entry: string; nodes: Array<{ id: string; type: string; label?: string; comment?: string; params?: Record<string, unknown>; position?: Record<string, unknown> }>; edges?: Array<{ id: string; source: string; sourcePort: string; target: string; targetPort?: string; kind?: "control" | "data" }>; schemaVersion?: number; name?: string; subgraphs?: Array<{ entry: string; nodes: Array<{ id: string; type: string; label?: string; comment?: string; params?: Record<string, unknown>; position?: Record<string, unknown> }>; edges?: Array<{ id: string; source: string; sourcePort: string; target: string; targetPort?: string; kind?: "control" | "data" }>; id: string; name: string; pure?: boolean; inputs?: Array<{ name: string; type?: "any" | "number" | "boolean" | "string" | "time" | "duration" | "resource" | "task" | "tasks" | "result" | "list" | "object"; required?: boolean }>; outputs?: Array<{ name: string; type?: "any" | "number" | "boolean" | "string" | "time" | "duration" | "resource" | "task" | "tasks" | "result" | "list" | "object"; required?: boolean }> }>; variables?: Array<{ name: string; type?: "any" | "number" | "boolean" | "string" | "time" | "duration" | "resource" | "task" | "tasks" | "result" | "list" | "object"; initial?: unknown; persistent?: boolean }>; viewport?: Record<string, unknown> }
   CardDefinition: { type: string; label: string; category: string; pure?: boolean; entry?: boolean; inputs?: Array<{ name: string; type?: "any" | "number" | "boolean" | "string" | "time" | "duration" | "resource" | "task" | "tasks" | "result" | "list" | "object"; required?: boolean }>; outputs?: Array<{ name: string; type?: "any" | "number" | "boolean" | "string" | "time" | "duration" | "resource" | "task" | "tasks" | "result" | "list" | "object"; required?: boolean }>; exits?: Array<string>; params?: Record<string, unknown> }

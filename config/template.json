@@ -182,7 +182,9 @@
       "ScheduledEmulatorRestart": false,
       "ForceScheduledRestart": false,
       "RestartIntervalHours": 4,
-      "DeepRestartAfterFailures": 0
+      "DeepRestartAfterFailures": 0,
+      "LoggedInElsewhereEnable": false,
+      "LoggedInElsewhereWaitMinutes": 30
     },
     "Storage": {
       "Storage": {}
@@ -276,6 +278,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -367,6 +370,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -458,6 +462,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -569,6 +574,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -670,6 +676,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -771,6 +778,7 @@
       "UseClearMode": false,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -832,6 +840,7 @@
   },
   "EventGeneral": {
     "EventGeneral": {
+      "UnifiedEvent": "campaign_main",
       "PtLimit": 0,
       "TimeLimit": "2023-01-01 00:00:00"
     },
@@ -863,6 +872,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -954,6 +964,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1045,6 +1056,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1140,6 +1152,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1203,6 +1216,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1222,7 +1236,7 @@
     "Fleet": {
       "Fleet1": 1,
       "Fleet1Formation": "double_line",
-      "Fleet1Mode": "combat_auto",
+      "Fleet1Mode": "stand_still",
       "Fleet1Step": 3,
       "Fleet2": 2,
       "Fleet2Formation": "double_line",
@@ -1330,6 +1344,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1385,9 +1400,6 @@
       "ServerUpdate": "00:00",
       "Sensitive": false
     },
-    "CoalitionScuttle": {
-      "Sacrifice": "vanguard"
-    },
     "Campaign": {
       "Name": "dynamic",
       "Event": "campaign_main",
@@ -1395,6 +1407,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1414,6 +1427,25 @@
       "StageIncrease": false,
       "GetNewShip": false,
       "ReachLevel": 0
+    },
+    "Fleet": {
+      "Fleet1": 1,
+      "Fleet1Formation": "double_line",
+      "Fleet1Mode": "stand_still",
+      "Fleet1Step": 3,
+      "Fleet2": 2,
+      "Fleet2Formation": "double_line",
+      "Fleet2Mode": "combat_auto",
+      "Fleet2Step": 2,
+      "FleetOrder": "fleet1_mob_fleet2_boss",
+      "SkipPreparation": false
+    },
+    "Submarine": {
+      "Fleet": 0,
+      "Mode": "do_not_use",
+      "AutoSearchMode": "sub_standby",
+      "DistanceToBoss": "2_grid_to_boss",
+      "AdvancedConfig": "# 弹药数\nammo: 7\n\n# 远洋支援数\nsupport: 1\n\n# 松鲷的狩猎范围\nrange:\n  - \"ONONOOO\"\n  - \"ONNNNOO\"\n  - \"NNNNNNO\"\n  - \"ONNHNNN\"\n  - \"NNNNNNO\"\n  - \"ONOONOO\"\n  - \"OOOOOOO\"\n\n# 规则\nrules:\n  battle_0: # 所有战斗\n    type: hunt  # 出击类型为狩猎\n    condition:  # 出击条件\n      ammo: \">2\"  # 弹药数大于2\n      enemy:  # 敌人类型为\n        - \"2C\"  # 中航\n        - \"3T\"  # 大运\n        - \"0E\"  # 未知敌人\n      in_range: true  # 在狩猎范围里\n    move: false # 不移动\n  battle_2: # 第二场战斗\n    type: call  # 出击类型为召唤\n    condition:  # 出击条件\n      ammo: \">=2\" # 弹药数大于等于2\n      support: \"!=0\" # 远洋支援数不等于0\n      enemy:  # 敌人类型为\n        - \"3*\"  # 所有大型舰队\n      in_range: false  # 不要求在狩猎范围里\n    move: false # 不移动\n  battle_-1:  # 最后一场战斗\n    type: call  # 出击类型为召唤\n    # 这里没写条件所以是必定出击\n    support: true # 远洋支援\n    move: true # 移动\n"
     },
     "Emotion": {
       "Mode": "calculate",
@@ -1494,11 +1526,12 @@
     },
     "Campaign": {
       "Name": "D3",
-      "Event": "war_archives_20251023_cn",
+      "Event": "war_archives_20230817_cn",
       "Mode": "normal",
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1604,6 +1637,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1699,6 +1733,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1794,6 +1829,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1889,6 +1925,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -1980,6 +2017,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -2074,6 +2112,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -2133,6 +2172,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": false,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -2270,24 +2310,6 @@
       "RemainingCommissions": -1,
       "PresetFilter": "series_9_blueprint_ta152",
       "CustomFilter": "S9-DR0.5 > S9-PRY0.5 > S9-Q0.5 > S9-H0.5 > Q0.5 > S9-DR2.5\n> S9-G1.5 > S9-Q1 > S9-DR5 > 0.5 > S9-G4 > S9-Q2 > S9-PRY2.5 > reset\n> S9-DR8 > Q1 > 1 > S9-E-315 > S9-G2.5 > G1.5 > 1.5 > S9-E-031\n> S9-Q4 > Q2 > E2 > 2 > DR2.5 > PRY2.5 > G2.5 > 2.5 > S9-PRY5\n> S9-PRY8 > Q4 > G4 > 4 > S9-C6 > DR5 > PRY5 > 5 > C6 > 6 > S9-C8\n> S9-C12 > DR8 > PRY8 > C8 > 8 > C12 > 12"
-    },
-    "Storage": {
-      "Storage": {}
-    }
-  },
-  "StorageStatistics": {
-    "Scheduler": {
-      "Enable": false,
-      "PushNotification": false,
-      "NextRun": "2020-01-01 00:00:00",
-      "Command": "StorageStatistics",
-      "SuccessInterval": 10080,
-      "FailureInterval": 60,
-      "ServerUpdate": "04:00",
-      "Sensitive": false
-    },
-    "StorageStatistics": {
-      "RunIntervalDays": 7
     },
     "Storage": {
       "Storage": {}
@@ -2466,6 +2488,7 @@
       "UseClearMode": true,
       "UseFleetLock": true,
       "UseAutoSearch": true,
+      "MultipleSortiesCount": 0,
       "ContinueAfterRestart": false,
       "Use2xBook": false,
       "AmbushEvade": true,
@@ -2474,6 +2497,9 @@
     },
     "OperationHandover": {
       "Count": 1,
+      "DailyRunCount": 1,
+      "DailyRunCountUsed": 0,
+      "DailyRunCountRecord": "2020-01-01 00:00:00",
       "AutoSupplementTime": false,
       "UseHandoverBook": false,
       "ConsumeAllBook": false,
@@ -2483,6 +2509,45 @@
       "OilLimit": 1000,
       "ConsumeAllBookRecord": "2020-01-01 00:00:00",
       "CommissionEnd": "2020-01-01 00:00:00"
+    },
+    "Fleet": {
+      "Fleet1": 1,
+      "Fleet1Formation": "double_line",
+      "Fleet1Mode": "combat_auto",
+      "Fleet1Step": 3,
+      "Fleet2": 2,
+      "Fleet2Formation": "double_line",
+      "Fleet2Mode": "combat_auto",
+      "Fleet2Step": 2,
+      "FleetOrder": "fleet1_mob_fleet2_boss",
+      "SkipPreparation": false
+    },
+    "Submarine": {
+      "Fleet": 0,
+      "Mode": "do_not_use",
+      "AutoSearchMode": "sub_standby",
+      "DistanceToBoss": "2_grid_to_boss",
+      "AdvancedConfig": "# 弹药数\nammo: 7\n\n# 远洋支援数\nsupport: 1\n\n# 松鲷的狩猎范围\nrange:\n  - \"ONONOOO\"\n  - \"ONNNNOO\"\n  - \"NNNNNNO\"\n  - \"ONNHNNN\"\n  - \"NNNNNNO\"\n  - \"ONOONOO\"\n  - \"OOOOOOO\"\n\n# 规则\nrules:\n  battle_0: # 所有战斗\n    type: hunt  # 出击类型为狩猎\n    condition:  # 出击条件\n      ammo: \">2\"  # 弹药数大于2\n      enemy:  # 敌人类型为\n        - \"2C\"  # 中航\n        - \"3T\"  # 大运\n        - \"0E\"  # 未知敌人\n      in_range: true  # 在狩猎范围里\n    move: false # 不移动\n  battle_2: # 第二场战斗\n    type: call  # 出击类型为召唤\n    condition:  # 出击条件\n      ammo: \">=2\" # 弹药数大于等于2\n      support: \"!=0\" # 远洋支援数不等于0\n      enemy:  # 敌人类型为\n        - \"3*\"  # 所有大型舰队\n      in_range: false  # 不要求在狩猎范围里\n    move: false # 不移动\n  battle_-1:  # 最后一场战斗\n    type: call  # 出击类型为召唤\n    # 这里没写条件所以是必定出击\n    support: true # 远洋支援\n    move: true # 移动\n"
+    },
+    "Emotion": {
+      "Mode": "calculate",
+      "IgnoreShipwreck": false,
+      "MinReserve": 0,
+      "RecoveryWait": null,
+      "Fleet1Value": 119,
+      "Fleet1Record": "2020-01-01 00:00:00",
+      "Fleet1RecoveryState": null,
+      "Fleet1Control": "prevent_green_face",
+      "Fleet1Recover": "not_in_dormitory",
+      "Fleet1Oath": false,
+      "Fleet1Onsen": false,
+      "Fleet2Value": 119,
+      "Fleet2Record": "2020-01-01 00:00:00",
+      "Fleet2RecoveryState": null,
+      "Fleet2Control": "prevent_green_face",
+      "Fleet2Recover": "not_in_dormitory",
+      "Fleet2Oath": false,
+      "Fleet2Onsen": false
     },
     "Storage": {
       "Storage": {}
@@ -3374,6 +3439,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandBusiness": {
       "BatchEnabled": true,
       "Batch1Shops": [
@@ -3386,7 +3455,8 @@
         4
       ],
       "SeasonalReplaceEnabled": true,
-      "SeasonalThreshold": 7
+      "SeasonalThreshold": 7,
+      "FillEmptySlots": false
     },
     "IslandBusinessShop1": {
       "Char1": "None",
@@ -3456,6 +3526,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandFarm": {
       "Positions": 3,
       "WorkerFilter": "WorkerJuu",
@@ -3499,6 +3573,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandRancher": {
       "MinChicken": 300,
       "ChickenFilter": "WorkerJuu",
@@ -3524,6 +3602,7 @@
       "MinTuna": 0,
       "MinSalmon": 0,
       "MinRedSeaBream": 0,
+      "MinBlackPorgy": 0,
       "MinYellowfinTuna": 50,
       "MinSeaCucumber": 50,
       "MinFreshwaterFishMeat": 0,
@@ -3548,11 +3627,16 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandMine": {
       "Positions": 1,
       "MineSilver": 1,
       "DefaultOre": "Silver",
       "WorkerFilter": "WorkerJuu",
+      "MinCoal": 0,
       "MinCopper": 50,
       "MinAluminium": 50,
       "MinIron": 50,
@@ -3566,7 +3650,8 @@
       "WorkerFilter": "WorkerJuu",
       "MinElegant": 50,
       "MinPractical": 50,
-      "MinSelected": 50
+      "MinSelected": 50,
+      "MinRaw": 0
     },
     "Storage": {
       "Storage": {}
@@ -3583,6 +3668,10 @@
       "ServerUpdate": "00:00",
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
+    },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
     },
     "IslandRestaurant": {
       "PostNumber": 2,
@@ -3624,6 +3713,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandTeahouse": {
       "PostNumber": 2,
       "ChefFilter": "WorkerJuu",
@@ -3664,6 +3757,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandGrill": {
       "PostNumber": 1,
       "ChefFilter": "WorkerJuu",
@@ -3702,6 +3799,10 @@
       "ServerUpdate": "00:00",
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
+    },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
     },
     "IslandJuuEatery": {
       "PostNumber": 1,
@@ -3742,6 +3843,10 @@
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
     },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
+    },
     "IslandJuuCoffee": {
       "PostNumber": 2,
       "ChefFilter": "WorkerJuu",
@@ -3781,6 +3886,10 @@
       "ServerUpdate": "00:00",
       "ForceAdbNcScreenshot": false,
       "Sensitive": false
+    },
+    "IslandDirectProduction": {
+      "Enable": false,
+      "Cursors": {}
     },
     "WoodProcessing": {
       "Positions": 2,
@@ -4017,6 +4126,24 @@
       "Storage": {}
     }
   },
+  "StorageStatistics": {
+    "Scheduler": {
+      "Enable": false,
+      "PushNotification": false,
+      "NextRun": "2020-01-01 00:00:00",
+      "Command": "StorageStatistics",
+      "SuccessInterval": 10080,
+      "FailureInterval": 60,
+      "ServerUpdate": "04:00",
+      "Sensitive": false
+    },
+    "StorageStatistics": {
+      "RunIntervalDays": 7
+    },
+    "Storage": {
+      "Storage": {}
+    }
+  },
   "FleetScan": {
     "Storage": {
       "Storage": {}
@@ -4025,7 +4152,10 @@
   "DockScan": {
     "Dock": {
       "MinLevel": 1,
-      "MaxLevel": 125
+      "MaxLevel": 125,
+      "ScanAttributes": true,
+      "ScanSkills": true,
+      "OverwriteScan": false
     },
     "Storage": {
       "Storage": {}
@@ -4162,6 +4292,7 @@
         "tuna",
         "salmon",
         "red_sea_bream",
+        "black_porgy",
         "yellowfin_tuna",
         "sea_cucumber"
       ],

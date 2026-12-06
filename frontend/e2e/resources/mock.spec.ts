@@ -12,7 +12,7 @@ test('独立资源页完成图表、归因筛选、分页、导出和控制设�
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/#/i/demo-main/resources')
-  await expect(page.getByRole('heading', {name: '资源管理', exact: true})).toBeVisible()
+  await expect(page.getByRole('tab', {name: '资源管理', exact: true})).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('img', {name: '资源流向', exact: true})).toBeVisible()
   await expect(page.locator('.resource-sankey svg path').first()).toBeVisible()
   await expect(page.locator('.resource-evidence.adjustment')).toHaveText('待归因变化')
@@ -27,7 +27,14 @@ test('独立资源页完成图表、归因筛选、分页、导出和控制设�
   await choose(page, '资源', '所有资源')
   await expect(page.getByText('共 149 条', {exact: true})).toBeVisible()
   await page.getByRole('button', {name: '下一页', exact: true}).click()
-  await expect(page.locator('.resource-panel').filter({has: page.getByRole('heading', {name: '收支明细'})}).getByRole('row')).toHaveCount(50)
+  const details = page.getByRole('region', {name: '收支明细', exact: true})
+  await expect(details.getByRole('table')).toHaveAttribute('aria-rowcount', '50')
+  await expect.poll(() => details.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(24)
+  await details.evaluate(element => {
+    element.scrollIntoView({block: 'center'})
+    element.scrollTop = element.scrollHeight
+  })
+  await expect(details.locator('tr[aria-rowindex="50"]')).toBeInViewport()
   const download = page.waitForEvent('download')
   await page.getByRole('button', {name: '导出全部筛选明细', exact: true}).click()
   const csv = await readFile((await (await download).path())!, 'utf8')
@@ -77,4 +84,48 @@ test('窄屏有收支时展示实际数量并可从桑基图筛选任务', async
   await page.screenshot({path: test.info().outputPath('resources-mobile-flow.png'), fullPage: true})
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   expect(errors).toEqual([])
+})
+
+test('筛选失败时隐藏旧结果并保留油量草稿，同条件刷新失败保留结果', async ({page}) => {
+  let failNext = false
+  let release: (() => void) | undefined
+  await page.routeWebSocket(/\/api\/v1\/ws/, ws => {
+    const server = ws.connectToServer()
+    ws.onMessage(message => {
+      if (typeof message === 'string') {
+        const request = JSON.parse(message) as {id: string; method: string}
+        if (failNext && request.method === 'statistics.resourceFlows') {
+          failNext = false
+          release = () => ws.send(JSON.stringify({v: 1, type: 'response', id: request.id, ok: false, error: {code: 'TEST', message: '测试读取失败', details: null}}))
+          return
+        }
+      }
+      server.send(message)
+    })
+  })
+  await page.goto('/#/i/demo-main/resources')
+  const details = page.locator('.resource-panel').filter({has: page.getByRole('heading', {name: '收支明细'})})
+  await expect(details).toBeVisible()
+  await page.getByLabel('控制线', {exact: true}).fill('23000')
+
+  failNext = true
+  await page.getByRole('button', {name: '刷新统计', exact: true}).click()
+  await expect.poll(() => !!release).toBe(true)
+  release!(); release = undefined
+  await expect(page.getByText('测试读取失败')).toBeVisible()
+  await expect(details).toBeVisible()
+
+  failNext = true
+  await choose(page, '任务', '委托')
+  await expect.poll(() => !!release).toBe(true)
+  await expect(details).toHaveCount(0)
+  await expect(page.getByRole('button', {name: '导出全部筛选明细', exact: true})).toBeDisabled()
+  await expect(page.getByLabel('控制线', {exact: true})).toHaveValue('23000')
+  release!(); release = undefined
+  await expect(page.getByText('测试读取失败')).toBeVisible()
+  await expect(details).toHaveCount(0)
+  await expect(page.getByLabel('控制线', {exact: true})).toHaveValue('23000')
+  await page.getByRole('button', {name: '重试', exact: true}).click()
+  await expect(page.getByText('共 1 条', {exact: true})).toBeVisible()
+  await expect(page.getByLabel('控制线', {exact: true})).toHaveValue('23000')
 })

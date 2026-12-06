@@ -264,6 +264,10 @@ DeploySetting:
   GitProxyHelp:
   SSLVerify:
   SSLVerifyHelp:
+  UseMirrorChyan:
+  UseMirrorChyanHelp:
+  MirrorChyanCdk:
+  MirrorChyanCdkHelp:
   PythonExecutable:
   PythonExecutableHelp:
   PypiMirror:
@@ -299,6 +303,10 @@ DeploySetting:
   RemoteAccessMode:
   RemoteAccessModeHelp:
   CloudflareRegistry:
+  RemoteAccessPort:
+  RemoteAccessPortHelp:
+  RemoteAccessPublicPort:
+  RemoteAccessPublicPortHelp:
   CloudflareRegistryHelp:
   SSHUser:
   SSHUserHelp:

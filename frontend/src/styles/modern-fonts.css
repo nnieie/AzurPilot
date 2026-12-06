@@ -1,0 +1,6 @@
+/* 本机装有 MiSans 时沿用原字形，否则直接使用系统字体。 */
+@font-face {
+  font-family: 'MiSans';
+  src: local('MiSans Demibold'), local('MiSans-Demibold');
+  font-weight: 600;
+}

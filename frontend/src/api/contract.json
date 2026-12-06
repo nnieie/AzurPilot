@@ -1,5 +1,14 @@
 {
   "version": 1,
+  "webSocketTransport": {
+    "frameBytes": 65536,
+    "requestBytes": 8388608,
+    "responseBytes": 67108864,
+    "dataTopics": [
+      "logs",
+      "preview"
+    ]
+  },
   "methods": {
     "launcher.status": {
       "mutates": false,
@@ -72,7 +81,8 @@
               "zh-CN",
               "en-US",
               "ja-JP",
-              "zh-TW"
+              "zh-TW",
+              "zh-CN-neko"
             ],
             "title": "Language",
             "type": "string"
@@ -80,7 +90,8 @@
         },
         "title": "SchemaParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "search.content": {
       "mutates": false,
@@ -280,7 +291,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "config.export": {
       "mutates": false,
@@ -300,7 +312,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "config.patch": {
       "mutates": true,
@@ -318,6 +331,9 @@
               },
               "value": {
                 "title": "Value"
+              },
+              "expected": {
+                "title": "Expected"
               }
             },
             "required": [
@@ -432,7 +448,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "dock.importLegacy": {
       "mutates": true,
@@ -482,6 +499,21 @@
             "minimum": 1,
             "title": "Max Level",
             "type": "integer"
+          },
+          "scan_attributes": {
+            "default": null,
+            "title": "Scan Attributes",
+            "type": "boolean"
+          },
+          "scan_skills": {
+            "default": null,
+            "title": "Scan Skills",
+            "type": "boolean"
+          },
+          "overwrite_scan": {
+            "default": null,
+            "title": "Overwrite Scan",
+            "type": "boolean"
           }
         },
         "required": [
@@ -497,10 +529,164 @@
       "mutates": true,
       "params": {
         "$defs": {
+          "DockBaseStats": {
+            "additionalProperties": false,
+            "properties": {
+              "durability": {
+                "minimum": 0,
+                "title": "Durability",
+                "type": "integer"
+              },
+              "cannon": {
+                "minimum": 0,
+                "title": "Cannon",
+                "type": "integer"
+              },
+              "torpedo": {
+                "minimum": 0,
+                "title": "Torpedo",
+                "type": "integer"
+              },
+              "air": {
+                "minimum": 0,
+                "title": "Air",
+                "type": "integer"
+              },
+              "reload": {
+                "minimum": 0,
+                "title": "Reload",
+                "type": "integer"
+              },
+              "antiaircraft": {
+                "minimum": 0,
+                "title": "Antiaircraft",
+                "type": "integer"
+              },
+              "dodge": {
+                "minimum": 0,
+                "title": "Dodge",
+                "type": "integer"
+              },
+              "antisub": {
+                "minimum": 0,
+                "title": "Antisub",
+                "type": "integer"
+              }
+            },
+            "title": "DockBaseStats",
+            "type": "object"
+          },
           "DockCardChange": {
             "additionalProperties": false,
             "description": "按物理副本 ID 局部编辑底账；缺失 ID 表示新增。",
             "properties": {
+              "affinity": {
+                "anyOf": [
+                  {
+                    "maximum": 200,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Affinity"
+              },
+              "oil": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Oil"
+              },
+              "power": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Power"
+              },
+              "skills": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "maximum": 10,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Skills"
+              },
+              "base_stats": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DockBaseStats"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "detail_updated_at": {
+                "anyOf": [
+                  {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Detail Updated At"
+              },
+              "stars": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Stars"
+              },
+              "max_stars": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Max Stars"
+              },
               "id": {
                 "anyOf": [
                   {
@@ -654,10 +840,164 @@
       "mutates": true,
       "params": {
         "$defs": {
-          "MindShip": {
+          "DockBaseStats": {
             "additionalProperties": false,
-            "description": "导入的舰船字段与核对状态。",
             "properties": {
+              "durability": {
+                "minimum": 0,
+                "title": "Durability",
+                "type": "integer"
+              },
+              "cannon": {
+                "minimum": 0,
+                "title": "Cannon",
+                "type": "integer"
+              },
+              "torpedo": {
+                "minimum": 0,
+                "title": "Torpedo",
+                "type": "integer"
+              },
+              "air": {
+                "minimum": 0,
+                "title": "Air",
+                "type": "integer"
+              },
+              "reload": {
+                "minimum": 0,
+                "title": "Reload",
+                "type": "integer"
+              },
+              "antiaircraft": {
+                "minimum": 0,
+                "title": "Antiaircraft",
+                "type": "integer"
+              },
+              "dodge": {
+                "minimum": 0,
+                "title": "Dodge",
+                "type": "integer"
+              },
+              "antisub": {
+                "minimum": 0,
+                "title": "Antisub",
+                "type": "integer"
+              }
+            },
+            "title": "DockBaseStats",
+            "type": "object"
+          },
+          "DockImportShip": {
+            "additionalProperties": false,
+            "description": "舰船 JSON 可以包含扫描详情；保留旧记录的必需身份字段。",
+            "properties": {
+              "affinity": {
+                "anyOf": [
+                  {
+                    "maximum": 200,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Affinity"
+              },
+              "oil": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Oil"
+              },
+              "power": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Power"
+              },
+              "skills": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "maximum": 10,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Skills"
+              },
+              "base_stats": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DockBaseStats"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "detail_updated_at": {
+                "anyOf": [
+                  {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Detail Updated At"
+              },
+              "stars": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Stars"
+              },
+              "max_stars": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Max Stars"
+              },
               "name": {
                 "maxLength": 100,
                 "minLength": 1,
@@ -671,7 +1011,6 @@
                 "type": "integer"
               },
               "rarity": {
-                "default": "",
                 "enum": [
                   "",
                   "N",
@@ -684,7 +1023,6 @@
                 "type": "string"
               },
               "base_rarity": {
-                "default": "",
                 "enum": [
                   "",
                   "N",
@@ -706,26 +1044,61 @@
                     "type": "null"
                   }
                 ],
-                "default": null,
                 "title": "Extra Exp"
               },
               "review": {
-                "default": false,
                 "title": "Review",
                 "type": "boolean"
               },
               "source": {
-                "default": "",
                 "maxLength": 200,
                 "title": "Source",
                 "type": "string"
+              },
+              "group_type": {
+                "anyOf": [
+                  {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Group Type"
+              },
+              "full_star": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Full Star"
+              },
+              "form": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "base",
+                      "retrofit"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Form"
               }
             },
             "required": [
               "name",
               "level"
             ],
-            "title": "MindShip",
+            "title": "DockImportShip",
             "type": "object"
           }
         },
@@ -745,7 +1118,7 @@
           },
           "ships": {
             "items": {
-              "$ref": "#/$defs/MindShip"
+              "$ref": "#/$defs/DockImportShip"
             },
             "maxItems": 5000,
             "minItems": 1,
@@ -842,6 +1215,39 @@
         "type": "object"
       }
     },
+    "dock.applyPending": {
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "instance": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Instance",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Revision",
+            "type": "string"
+          },
+          "pending_revision": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Pending Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance",
+          "revision",
+          "pending_revision"
+        ],
+        "title": "DockPendingParams",
+        "type": "object"
+      }
+    },
     "mind.catalog": {
       "mutates": false,
       "params": {
@@ -860,7 +1266,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "fleetTech.catalog": {
       "mutates": false,
@@ -880,7 +1287,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "fleetTech.report": {
       "mutates": false,
@@ -900,7 +1308,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "fleetTech.mergeShips": {
       "mutates": true,
@@ -1052,7 +1461,8 @@
         ],
         "title": "CultivationParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "mind.import": {
       "mutates": false,
@@ -1085,7 +1495,8 @@
         ],
         "title": "MindFileParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "mind.recognize": {
       "mutates": false,
@@ -1118,7 +1529,8 @@
         ],
         "title": "MindFileParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "stock.status": {
       "mutates": false,
@@ -1264,7 +1676,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "scheduler.program.get": {
       "mutates": false,
@@ -1284,7 +1697,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "scheduler.program.save": {
       "mutates": true,
@@ -1967,7 +2381,8 @@
         ],
         "title": "ProgramValidateParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "scheduler.program.simulate": {
       "mutates": false,
@@ -2337,7 +2752,8 @@
         ],
         "title": "ProgramSimulateParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "scheduler.program.apply": {
       "mutates": true,
@@ -2445,7 +2861,8 @@
         ],
         "title": "LogsParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "opsi.simulator.status": {
       "mutates": false,
@@ -2471,7 +2888,8 @@
         ],
         "title": "LogsParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "opsi.simulator.start": {
       "mutates": true,
@@ -2531,7 +2949,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "preview.capture": {
       "mutates": false,
@@ -2551,7 +2970,8 @@
         ],
         "title": "InstanceParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "statistics.refreshLoot": {
       "mutates": true,
@@ -2663,6 +3083,18 @@
             "default": true,
             "title": "Include Series",
             "type": "boolean"
+          },
+          "storage_item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Item"
           }
         },
         "required": [
@@ -2670,7 +3102,8 @@
         ],
         "title": "StatisticsReportParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "statistics.resourceFlows": {
       "mutates": false,
@@ -2775,7 +3208,8 @@
         ],
         "title": "ResourceFlowsParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "meowfficer.scoreReport": {
       "mutates": false,
@@ -2802,7 +3236,8 @@
         ],
         "title": "MeowfficerScoreReportParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "meowfficer.clearReport": {
       "mutates": true,
@@ -2868,7 +3303,8 @@
         ],
         "title": "StatisticsParams",
         "type": "object"
-      }
+      },
+      "channel": "data"
     },
     "settings.get": {
       "mutates": false,
@@ -3200,6 +3636,130 @@
         "type": "object"
       }
     },
+    "plugins.access": {
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "description": "API 入参基础模型，禁止额外字段并启用严格类型校验。",
+        "properties": {},
+        "title": "Params",
+        "type": "object"
+      }
+    },
+    "plugins.list": {
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "description": "API 入参基础模型，禁止额外字段并启用严格类型校验。",
+        "properties": {},
+        "title": "Params",
+        "type": "object"
+      }
+    },
+    "plugins.storage.get": {
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instance"
+          },
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "get",
+              "set",
+              "delete"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "value": {
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "action"
+        ],
+        "title": "PluginStorageParams",
+        "type": "object"
+      }
+    },
+    "plugins.storage.write": {
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instance"
+          },
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "get",
+              "set",
+              "delete"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "value": {
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "action"
+        ],
+        "title": "PluginStorageParams",
+        "type": "object"
+      }
+    },
     "background.resolve": {
       "mutates": false,
       "params": {
@@ -3347,11 +3907,12 @@
                 "preview",
                 "stock",
                 "notifications",
-                "launcher"
+                "launcher",
+                "plugins"
               ],
               "type": "string"
             },
-            "maxItems": 7,
+            "maxItems": 8,
             "title": "Topics",
             "type": "array"
           }

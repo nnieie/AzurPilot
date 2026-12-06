@@ -1,30 +1,26 @@
 /**
  * @fileoverview 实例运行总览数据订阅 Hook。
  */
-
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, type SetStateAction } from 'react'
 import { api } from '../api/client'
 import type { Overview } from '../api/types'
 import { useApp, useConnection } from '../app/context'
+import { usePageRead } from '../app/usePageRead'
 
-/**
- * 订阅实例总览数据：连上后拉取一次，之后由 overview 事件增量刷新。
- *
- * 右栏与实例设置页的调度器栏用它取数；`enabled` 为假时完全不请求。
- */
-export function useInstanceOverview(instance: string, enabled = true) {
+/** 保留 [data, setData] API；第三项供页面控制器呈现加载错误。 */
+export function useInstanceOverview(instance: string, enabled = true, {notifyErrors = true} = {}) {
   const connection = useConnection()
   const {notify} = useApp()
-  const [data, setData] = useState<Overview>()
-
-  useEffect(() => {
-    if (!enabled || connection !== 'ready') return
-    let active = true
-    void api.request('overview.get', {instance})
-      .then(value => { if (active) setData(value) })
-      .catch(error => notify((error as Error).message, true))
-    return () => { active = false }
-  }, [connection, instance, notify, enabled])
+  const load = useCallback(() => api.request('overview.get', {instance}), [instance])
+  const {data, error, reload, setData: publish} = usePageRead(instance, enabled && connection === 'ready', load)
+  const setData = useCallback((value: SetStateAction<Overview | undefined>) => {
+    if (typeof value !== 'function' && value && value.instance !== instance) return
+    publish(previous => {
+      const next = typeof value === 'function' ? value(previous) : value
+      return next && next.instance !== instance ? previous : next
+    })
+  }, [instance, publish])
+  useEffect(() => {if (error && notifyErrors) notify(error, true)}, [error, notify, notifyErrors])
 
   useEffect(() => {
     if (!enabled) return
@@ -33,7 +29,7 @@ export function useInstanceOverview(instance: string, enabled = true) {
       const next = event.data as Overview
       if (next.instance === instance) setData(next)
     })
-  }, [instance, enabled])
+  }, [instance, enabled, setData])
 
-  return [data, setData] as const
+  return [data, setData, error, reload] as const
 }

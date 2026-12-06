@@ -16,9 +16,11 @@ from module.base.utils import load_image
 from module.exception import StorageStatisticsError
 from module.statistics.storage_snapshot import get_storage_timeline, latest_snapshot, save_snapshot
 from module.storage.statistics_recognition import (StorageCard, StorageCatalog, StorageItemRecognitionError,
-    StorageRecognitionError, StorageTraversal, detect_rows, recognize_rows, same_card, same_row, verify_targets)
+    StorageRecognitionError, StorageTraversal, _is_material_rectangle, detect_rows, recognize_rows, same_card,
+    same_row, verify_targets)
 
 FIXTURES = Path(__file__).parent / 'fixtures/storage_statistics'
+TRACKED_IDS = {item['id'] for item in json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))}
 
 
 class RecognitionTests(unittest.TestCase):
@@ -28,8 +30,10 @@ class RecognitionTests(unittest.TestCase):
         cls.images = [load_image(str(FIXTURES / f'page_{n}.png')) for n in range(1, 5)]
         cls.cases = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
 
-    def test_all_four_pages_have_only_the_25_marked_items(self):
+    def test_all_four_pages_preserve_the_25_tracked_items_in_full_catalog(self):
         pages = [recognize_rows(image, self.catalog) for image in self.images]
+        self.assertTrue(self.catalog.full)
+        self.assertGreater(sum(card.identifier is not None for rows in pages for row in rows for card in row), 25)
         expected = {(case['page'], case['row'], case['column']): case for case in self.cases}
         self.assertEqual(len(expected), 25)
         for page, rows in enumerate(pages, 1):
@@ -37,8 +41,16 @@ class RecognitionTests(unittest.TestCase):
                 for column, card in enumerate(cards):
                     case = expected.get((page, row, column))
                     with self.subTest(page=page, row=row, column=column):
-                        self.assertEqual(card.identifier, case['id'] if case else None)
-                        self.assertEqual(card.amount, case['amount'] if case else None)
+                        if case:
+                            self.assertEqual(card.identifier, case['id'])
+                            self.assertEqual(card.amount, case['amount'])
+                        else:
+                            self.assertNotIn(card.identifier, self.catalog.tracked_ids)
+
+    def test_material_rectangle_accepts_subpixel_border_and_rejects_outer_glow(self):
+        self.assertTrue(_is_material_rectangle(129, 130))
+        self.assertTrue(_is_material_rectangle(129, 131))
+        self.assertFalse(_is_material_rectangle(138, 139))
 
     def test_items_can_move_between_columns_and_rows(self):
         image = self.images[3].copy()
@@ -55,7 +67,7 @@ class RecognitionTests(unittest.TestCase):
     def test_directed_parts_are_not_a_general_part_variant(self):
         # 定向部件是未使用的选择道具，不能折算或合并成通用强化部件。
         icon = load_image(str(FIXTURES / 'live_directed_parts_t4.png'))
-        self.assertIsNone(self.catalog.identify(icon))
+        self.assertNotEqual(self.catalog.identify(icon), 'PlateGeneralT4')
         general = recognize_rows(self.images[2], self.catalog)[0][5]
         directed = StorageCard((0, 0, 128, 128), icon)
         items = {item['id']: item['amount'] for item in self.catalog.snapshot_items([[general, directed]])}
@@ -65,7 +77,7 @@ class RecognitionTests(unittest.TestCase):
         image = load_image(str(FIXTURES / 'partial_rows.png'))
         rows = recognize_rows(image, self.catalog)
         self.assertEqual(len(rows), 2)
-        self.assertEqual([(card.identifier, card.amount) for row in rows for card in row if card.identifier],
+        self.assertEqual([(card.identifier, card.amount) for row in rows for card in row if card.identifier in self.catalog.tracked_ids],
                          [('CognitiveChips', 32791), ('CognitiveChipsII', 1204)])
         self.assertTrue(all(65 <= card.area[1] and card.area[3] < 637 for row in rows for card in row))
 
@@ -161,6 +173,7 @@ class RecognitionTests(unittest.TestCase):
     def test_ambiguous_identity_continues_without_counting_its_candidates(self):
         image = self.images[3]
         scores = self.catalog._scores
+        material_scores = self.catalog.materials.scores
 
         def ambiguous(icon, context=None, identifier=None):
             result = scores(icon, context, identifier)
@@ -168,7 +181,14 @@ class RecognitionTests(unittest.TestCase):
                 return {'GearDesignPlanGunT4': .91, 'GearDesignPlanTorpedoT4': .90}
             return result
 
-        with patch.object(self.catalog, '_scores', side_effect=ambiguous):
+        def ambiguous_material(icon, identifier=None, context=None):
+            result = material_scores(icon, identifier=identifier, context=context)
+            if result and identifier is None and max(result, key=result.get) == 'GearDesignPlanGunT4':
+                return {'GearDesignPlanGunT4': .91, 'GearDesignPlanTorpedoT4': .90}
+            return result
+
+        with patch.object(self.catalog, '_scores', side_effect=ambiguous), \
+                patch.object(self.catalog.materials, 'scores', side_effect=ambiguous_material):
             rows = recognize_rows(image, self.catalog, target_only=True)
         self.assertIsNone(rows[0][0].identifier)
         self.assertIsNotNone(rows[0][0].error)
@@ -244,8 +264,10 @@ class RecognitionTests(unittest.TestCase):
 
 class SnapshotTests(unittest.TestCase):
     def setUp(self):
+        from module.persistence.database import close_all
         self.temp = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(self.temp) / 'config/azurpilot.db'
+        self.addCleanup(close_all, self.path.parent)
         self.items = [dict(id='chips', name='心智单元', group='材料', amount=13393),
                       dict(id='absent', name='未发现物品', group='材料', amount=None)]
 
@@ -282,6 +304,11 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual([row['chips'] for row in bounded], [13393, 14])
         self.assertEqual(get_storage_timeline('alpha', limit=1, database=self.path)[0]['chips'], 13393)
         self.assertEqual(get_storage_timeline('gamma', database=self.path), [])
+        selected = get_storage_timeline('alpha', item_ids=['chips'], database=self.path)
+        self.assertEqual([row['chips'] for row in selected], [13393, 14, 13393])
+        self.assertTrue(all('absent' not in row for row in selected))
+        unknown = get_storage_timeline('alpha', item_ids=['absent'], database=self.path)
+        self.assertTrue(all(row['absent'] is None and 'chips' not in row for row in unknown))
         self.assertEqual(before, self.path.read_bytes())
 
     def test_history_until_drops_scans_after_window(self):
@@ -315,6 +342,23 @@ class SnapshotTests(unittest.TestCase):
         compressed = compact_axis([chips])
         self.assertEqual(compressed['series'][0]['icon'], chips['icon'])
         self.assertEqual(before, self.path.read_bytes())
+
+    def test_item_history_distinguishes_same_name_gifts_and_keeps_past_unknown_stock(self):
+        from module.api.statistics_service import report
+        catalog = StorageCatalog()
+        gifts = [item for item in catalog.items if item['name'] == '情人节礼物'][:2]
+        items = [dict(id=item['id'], name=item['name'], group=item['group'], amount=index + 1)
+                 for index, item in enumerate(gifts)]
+        self.save(items=items)
+        self.save(items=[dict(items[0], amount=None), dict(items[1], amount=99)])
+        configs = SimpleNamespace(directory=self.path.parent, path=Mock(return_value=self.path.parent / 'alpha.json'))
+        icon = 'storage:templates/' + gifts[0]['warehouse_template']
+        with patch('module.storage.statistics_recognition.StorageCatalog', return_value=catalog):
+            result = report(configs, 'alpha', 'storage', None, 7, 'month', storage_item=icon)
+        self.assertEqual([item['key'] for item in result['series']], [gifts[0]['id']])
+        self.assertEqual([point['v'] for point in result['series'][0]['points']], [1])
+        self.assertEqual(len(result['tables'][0]['rows']), 1)
+        self.assertIsNone(result['tables'][0]['rows'][0][3])
 
     def test_storage_report_month_window_excludes_scans_after_the_month(self):
         """仓库趋势按选定月份取窗口：月内的扫描全在，月外的不带。"""
@@ -379,12 +423,15 @@ class FrameTimer:
 
 class InventoryDevice:
     """按真实滚动条几何生成完整材料列表截图，记录所有操作。"""
+    # 此夹具只实现截图和分页手势，不提供本机连续采集通道。
+    serial = 'inventory-fixture'
+    is_over_http = True
     def __init__(self):
         images = [load_image(str(FIXTURES / f'page_{n}.png')) for n in range(1, 5)]
         strips = []
         for image in images:
             for row in detect_rows(image):
-                y = row[0].area[1] - 6
+                y = row[0].area[1] - 21
                 strips.append(image[y:y + 178, 130:1235])
         self.content = np.concatenate(strips)
         self.base = images[0]
@@ -416,10 +463,11 @@ class InventoryDevice:
 
 
 class ObstructedInventoryDevice(InventoryDevice):
-    """特定滚动位置的第一格被遮挡，上下微调后才出现完整边框。"""
+    """特定滚动位置第一帧被短暂遮挡，下一帧边框恢复。"""
     def screenshot(self):
         image = super().screenshot()
-        if .10 < self.position < .19:
+        if .10 < self.position < .19 and not getattr(self, 'obstruction_shown', False):
+            self.obstruction_shown = True
             card = detect_rows(image)[0][0]
             x1, y1, x2, _ = card.area
             image[y1 - 3:y1 + 12, x1 - 4:x2 + 4] = (32, 36, 50)
@@ -491,15 +539,69 @@ class TaskTests(unittest.TestCase):
             self.task.run()
         scanner.assert_called_once()
         self.task.ui_goto_storage.assert_called_once()
-        self.task._storage_enter_material.assert_called_once()
+        self.task._storage_enter_material.assert_called_once_with(skip_first_screenshot=False)
         snapshot = latest_snapshot('test', database=self.path)
         expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
-        self.assertEqual({item['id']: item['amount'] for item in snapshot['items']},
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
                          {item['id']: item['amount'] for item in expected})
         self.assertEqual(snapshot['pages'], 4)
         self.assertEqual(reader.call_count, snapshot['pages'])
         self.assertGreater(len(self.task.device.swipes), 4)
         self.assertEqual(self.task.device.click_record_clear.call_count, snapshot['pages'])
+        self.task.config.task_delay.assert_called_once_with(minute=10080)
+
+    def test_transient_grid_failure_is_retried_after_page_stabilizes(self):
+        real_detect_rows = detect_rows
+        calls = 0
+
+        def detect(image, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise StorageRecognitionError('材料网格列数或间距不完整')
+            return real_detect_rows(image, **kwargs)
+
+        with patch.object(self.module, 'detect_rows', side_effect=detect):
+            self.task.run()
+        snapshot = latest_snapshot('test', database=self.path)
+        expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
+                         {item['id']: item['amount'] for item in expected})
+        self.assertGreater(calls, 1)
+        self.task.config.task_delay.assert_called_once_with(minute=10080)
+
+    def test_transient_incomplete_rows_are_retried_after_page_stabilizes(self):
+        real_detect_rows = detect_rows
+        calls = 0
+
+        def detect(image, **kwargs):
+            nonlocal calls
+            calls += 1
+            rows = real_detect_rows(image, **kwargs)
+            return rows[:2] if calls == 1 else rows
+
+        with patch.object(self.module, 'detect_rows', side_effect=detect):
+            self.task.run()
+        snapshot = latest_snapshot('test', database=self.path)
+        expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
+                         {item['id']: item['amount'] for item in expected})
+        self.assertGreater(calls, 1)
+        self.task.config.task_delay.assert_called_once_with(minute=10080)
+
+    def test_two_complete_rows_advance_without_waiting_for_a_partial_third_row(self):
+        real_detect_rows = detect_rows
+
+        def visible_rows(image, **kwargs):
+            return real_detect_rows(image, **kwargs)[:2]
+
+        with patch.object(self.module, 'detect_rows', side_effect=visible_rows):
+            self.task.run()
+        snapshot = latest_snapshot('test', database=self.path)
+        expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
+                         {item['id']: item['amount'] for item in expected})
+        self.assertEqual(snapshot['pages'], 6)
         self.task.config.task_delay.assert_called_once_with(minute=10080)
 
     def test_fatal_next_page_error_stops_without_partial_commit_or_second_pass(self):
@@ -540,7 +642,7 @@ class TaskTests(unittest.TestCase):
         expected = {case['id']: case['amount'] for case in json.loads(
             (FIXTURES / 'expected.json').read_text(encoding='utf-8'))}
         expected['PrototypeGearPartsT5'] = None
-        self.assertEqual({item['id']: item['amount'] for item in snapshot['items']}, expected)
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS}, expected)
         self.assertEqual(self.task.device.click_record_clear.call_count, 4)
         self.task.config.task_delay.assert_called_once_with(minute=10080)
 
@@ -561,7 +663,7 @@ class TaskTests(unittest.TestCase):
         expected = {case['id']: case['amount'] for case in json.loads(
             (FIXTURES / 'expected.json').read_text(encoding='utf-8'))}
         expected['PrototypeGearPartsT5'] = None
-        self.assertEqual({item['id']: item['amount'] for item in snapshot['items']}, expected)
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS}, expected)
         self.task.config.task_delay.assert_called_once_with(minute=10080)
 
     def test_same_page_movement_stops_without_repeating_confirmed_data(self):
@@ -588,17 +690,19 @@ class TaskTests(unittest.TestCase):
         self.task.device.drag.assert_not_called()
         snapshot = latest_snapshot('test', database=self.path)
         expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
-        self.assertEqual({item['id']: item['amount'] for item in snapshot['items']},
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
                          {item['id']: item['amount'] for item in expected})
 
-    def test_pages_use_only_the_scrollbar_and_preserve_all_items(self):
+    def test_pages_use_only_the_scrollbar_after_calibration_and_preserve_all_items(self):
         self.task.device = ObstructedInventoryDevice()
         self.task.run()
         snapshot = latest_snapshot('test', database=self.path)
         expected = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
-        self.assertEqual({item['id']: item['amount'] for item in snapshot['items']},
+        self.assertEqual({item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS},
                          {item['id']: item['amount'] for item in expected})
-        self.assertTrue(all(start[0] == end[0] == 1260 for start, end in self.task.device.swipes))
+        calibration = [(start, end) for start, end in self.task.device.swipes if start[0] != 1260]
+        self.assertEqual(calibration, [((1160, 541), (1160, 340))])
+        self.assertTrue(all(start[0] == end[0] for start, end in self.task.device.swipes))
 
     def test_persistent_grid_failure_keeps_old_snapshot_without_nudges(self):
         save_snapshot('test', 'cn', [dict(id='old', name='旧记录', group='材料', amount=99)],
@@ -608,8 +712,8 @@ class TaskTests(unittest.TestCase):
             with self.assertRaisesRegex(StorageStatisticsError, '材料网格不完整'):
                 self.task.run()
         reader.assert_called_once()
-        nudges = [start for start, _ in self.task.device.swipes if start[0] < 1235]
-        self.assertEqual(len(nudges), 0)
+        body_gestures = [(start, end) for start, end in self.task.device.swipes if start[0] < 1235]
+        self.assertEqual(body_gestures, [((1160, 541), (1160, 340))])
         self.task.device.click_record_clear.assert_not_called()
         self.assertEqual(before, self.path.read_bytes())
 
@@ -634,7 +738,7 @@ class TaskTests(unittest.TestCase):
         device.length = 496
         self.task.run()
         snapshot = latest_snapshot('test', database=self.path)
-        quantities = {item['id']: item['amount'] for item in snapshot['items']}
+        quantities = {item['id']: item['amount'] for item in snapshot['items'] if item['id'] in TRACKED_IDS}
         self.assertEqual(quantities['PrototypeGearPartsT5'], 153)
         self.assertIsNone(quantities['CognitiveChips'])
         self.assertEqual(snapshot['pages'], 1)
@@ -664,7 +768,7 @@ class ApiIntegrationTests(unittest.TestCase):
             response = ws.receive_json()
             self.assertTrue(response['ok'], response)
             rows = response['result']['tables'][0]['rows']
-            self.assertEqual(len(rows), 25)
+            self.assertEqual(len(rows), len(StorageCatalog().items))
             self.assertTrue(all(row[3] is None and row[4] == '未扫描' for row in rows))
             self.assertFalse((root / 'config/azurpilot.db').exists())
             catalog = StorageCatalog()
@@ -679,7 +783,7 @@ class ApiIntegrationTests(unittest.TestCase):
             series = response['result']['series']
             self.assertEqual(len(response['result']['axis']), 1)
             self.assertEqual(series[6]['values'], [7])
-            self.assertEqual(series[7]['icon'], 'storage:storage_items/CognitiveChipsII')
+            self.assertEqual(series[7]['icon'], 'storage:templates/TEMPLATE_COGNITIVE_CHIPS_II')
         self.assertEqual(before, (root / 'config/testpilot.json').read_bytes())
         icon = client.get('/storage-items/opsi_items/PrototypeGearPartsT5.png')
         self.assertEqual(icon.status_code, 200)

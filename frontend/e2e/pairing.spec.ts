@@ -1,3 +1,7 @@
+/**
+ * @fileoverview AFA 远程配对全流程用例：真实交互完成配对，并在多视口做滚轮巡检、审计数据落盘出报告。
+ */
+
 import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,7 +15,7 @@ const VIEWPORTS = [
   { name: '360x640-small-mobile', width: 360, height: 640 },
 ]
 
-export interface AuditRecord {
+interface AuditRecord {
   viewport: string
   width: number
   height: number
@@ -46,6 +50,7 @@ test.describe('AFA 远程配对全流程真实交互与全视口滚轮巡检', (
   for (const vp of VIEWPORTS) {
     test(`视口 ${vp.name} (${vp.width}x${vp.height}) 完整逐屏滚动与操作验收`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height })
+      await page.route('https://www.clarity.ms/**', route => route.fulfill({status: 200, contentType: 'application/javascript', body: ''}))
 
       const consoleErrors: string[] = []
       page.on('console', (msg) => {

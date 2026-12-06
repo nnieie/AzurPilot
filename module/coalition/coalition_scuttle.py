@@ -5,6 +5,7 @@
 from module.coalition.assets import *
 from module.coalition.combat import CoalitionCombat
 from module.coalition.coalition import Coalition
+from module.combat.combat_manual import SCUTTLE_NO_WEAPON_MODES
 from module.exception import ScriptEnd, ScriptError
 from module.logger import logger
 
@@ -13,6 +14,9 @@ class CoalitionScuttleCombat(CoalitionCombat):
     """联盟沉船复用结算，只豁免额外心情并处理专用确认。"""
 
     combat_shipwreck_emotion = False
+    combat_submarine_auto_call = True
+    combat_switch_to_manual_allowed = False
+    combat_weapon_release_disabled_modes = SCUTTLE_NO_WEAPON_MODES
     coalition_result_confirm_buttons = (SCUTTLE_CONFIRM, COALITION_REWARD_CONFIRM)
 
     def coalition_emotion_reduce(self):
@@ -51,7 +55,7 @@ class CoalitionScuttleRun(Coalition, CoalitionScuttleCombat):
             logger.warning('AL does not allow single coalition with emotion < 30, '
                            'emotion control is forced to prevent_yellow_face')
             self.config.override(Emotion_Fleet1Control='prevent_yellow_face')
-        if stage == 'sp':
+        if stage == 'sp' or (event == 'coalition_20261124' and stage == 'ex'):
             self.config.override(Coalition_Fleet='multi')
 
         # 联盟沉船：整个关卡只扣1次2点心情，不按内部战斗次数预估
@@ -66,7 +70,7 @@ class CoalitionScuttleRun(Coalition, CoalitionScuttleCombat):
             raise ScriptEnd
 
         self.enter_map(event=event, stage=stage, mode=fleet)
-        self.coalition_combat()
+        self.coalition_combat(auto=self.config.Fleet_Fleet1Mode)
 
     def run(self, event='', mode='', fleet='', total=0):
         """

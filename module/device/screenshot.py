@@ -92,6 +92,31 @@ class Screenshot(Adb, WSA, DroidCast, AScreenCap, Scrcpy, NemuIpc, LDOpenGL, Usb
             return 'ADB_nc'
         return ''
 
+    @property
+    def screenshot_backend(self):
+        """返回当前截图和连续扫描共用的截图方式名称。"""
+        method = self.screenshot_method_override or self.config.Emulator_ScreenshotMethod
+        if method not in self.screenshot_methods:
+            raise ScriptError(f'截图方式 {method} 尚未初始化或未注册')
+        return method
+
+    def capture_frame(self):
+        """按当前配置抓取一帧画面，并统一转为游戏识别所需的 1280×720 横屏图像。"""
+        image = self.screenshot_methods[self.screenshot_backend]()
+        width, height = image_size(image)
+        set_template_match_non_native_720p(width != 1280 or height != 720, resolution=(width, height))
+        if width < height:
+            self.get_orientation()
+            image = self._handle_orientated_image(image)
+            width, height = image_size(image)
+        if width >= height and (width != 1280 or height != 720):
+            image = self.resize_screenshot_to_720p(image)
+        elif width < height:
+            self._screen_size_checked = False
+        if self.config.Emulator_ScreenshotDedithering:
+            cv2.fastNlMeansDenoising(image, image, h=17, templateWindowSize=1, searchWindowSize=2)
+        return image
+
     def screenshot(self):
         """截取屏幕截图。
 

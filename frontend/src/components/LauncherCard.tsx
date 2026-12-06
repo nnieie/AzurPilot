@@ -3,6 +3,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp, useConnection } from '../app/context'
+import { usePageRead } from '../app/usePageRead'
+import { Panel, PanelHeading } from './ui'
+import { Switch } from './Switch'
 import { api, ApiError } from '../api/client'
 import type { LauncherStatus } from '../api/types'
 
@@ -21,6 +24,14 @@ export function launcherStatusText(phase: Phase, state: {enabled: boolean; pendi
   return `${t('Gui.Launcher.Connected')} · ${flag}`
 }
 
+const readLauncher = () => api.request('launcher.status', {})
+
+/**
+ * 启动器卡片：连接就绪后读取 launcher.status 并监听 launcher 事件，驱动自启开关的状态机。
+ *
+ * 自启切换是乐观更新：先翻开关进入 setting，等后端命令回执（pending/failed/expired）落定；
+ * 经远程隧道拿不到启动器（LOCAL_ONLY）时停在 remote 态。
+ */
 export function LauncherCard() {
   const {t} = useApp()
   const connection = useConnection()
@@ -46,58 +57,52 @@ export function LauncherCard() {
     } else { setPhase('ready') }
   }, [])
 
-  const read = useCallback(async () => {
-    try { applyState(await api.request('launcher.status', {})) }
-    catch (error) {
-      if (error instanceof ApiError && error.code === 'LOCAL_ONLY') { setPhase('remote'); return }
-      setDetail(error instanceof Error ? error.message : String(error))
-      setPhase('failed')
-    }
-  }, [applyState])
+  const {data, error, errorCause, reload, setData, invalidate} = usePageRead(connection, connection === 'ready', readLauncher)
+  useEffect(() => {
+    if (connection !== 'ready') {command.current = undefined; setPhase('loading'); return}
+    if (errorCause instanceof ApiError && errorCause.code === 'LOCAL_ONLY') {setPhase('remote'); return}
+    if (error) {setDetail(error); setPhase('failed'); return}
+    if (data) applyState(data)
+  }, [connection, data, error, errorCause, applyState])
 
   const toggle = useCallback(async () => {
     if (busy.current || command.current) return
     busy.current = true
     const target = !enabled
+    invalidate()
     setEnabled(target); setPhase('setting')
     try {
       const result = await api.request('launcher.autostart.set', {enabled: target})
       command.current = result.commandId
-      await read()
+      reload()
     } catch (error) {
       setEnabled(!target)
       setDetail(error instanceof Error ? error.message : String(error))
       setPhase('failed')
     } finally { busy.current = false }
-  }, [enabled, read])
+  }, [enabled, invalidate, reload])
 
-  useEffect(() => {
-    if (connection === 'ready') void read()
-    else { command.current = undefined; setPhase('loading') }
-  }, [connection, read])
   useEffect(() => api.onEvent(event => {
-    if (event.topic === 'launcher') applyState(event.data as LauncherStatus)
-  }), [applyState])
+    if (event.topic === 'launcher') setData(event.data as LauncherStatus)
+  }), [setData])
 
   const status = launcherStatusText(phase, {enabled, pending, detail}, t)
 
   return (
-    <section className="panel config-group">
-      <div className="panel-heading">
-        <h2 data-text={t('Gui.Launcher.StartupTitle')}>{t('Gui.Launcher.StartupTitle')}</h2>
-      </div>
+    <Panel compact>
+      <PanelHeading title={t('Gui.Launcher.StartupTitle')} icon={<span className="group-indicator"/>}/>
       <div className="field-row">
         <div className="field-label">
           <label htmlFor="launcher-autostart">{t('Gui.Launcher.AutoStart')}</label>
-          <p>{t('Gui.Launcher.AutoStartHelp')}</p>
-          <p role={phase === 'failed' ? 'alert' : 'status'}>{status}</p>
+          <p id="launcher-autostart-description">{t('Gui.Launcher.AutoStartHelp')}</p>
         </div>
         <div className="field-control">
-          <button id="launcher-autostart" type="button" role="switch" aria-checked={enabled}
-            aria-label={t('Gui.Launcher.AutoStart')} className={`toggle ${enabled ? 'on' : ''}`}
-            disabled={phase !== 'ready'} onClick={() => { void toggle() }}><span/></button>
+          <Switch id="launcher-autostart" checked={enabled} disabled={phase !== 'ready'}
+            label={t('Gui.Launcher.AutoStart')} describedBy="launcher-autostart-description"
+            onChange={() => { void toggle() }}/>
         </div>
       </div>
-    </section>
+      <p className="panel-note" role={phase === 'failed' ? 'alert' : 'status'}>{status}</p>
+    </Panel>
   )
 }

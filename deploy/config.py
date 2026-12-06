@@ -82,6 +82,7 @@ class ConfigModel:
 
     # 动态配置
     GitOverCdn: bool = False
+    MirrorChyan: bool = False
 
 
 class DeployConfig(DeployConfigTransaction, ConfigModel):
@@ -110,7 +111,7 @@ class DeployConfig(DeployConfigTransaction, ConfigModel):
         """打印与默认模板不同的配置项。"""
         logger.hr("Show deploy config", 1)
         for k, v in self.config.items():
-            if k in ("Password", "SSHUser"):
+            if k in ("Password", "SSHUser", "MirrorChyanCdk"):
                 continue
             if self.config_template.get(k) == v:
                 continue
@@ -144,6 +145,11 @@ class DeployConfig(DeployConfigTransaction, ConfigModel):
         super().__setattr__(
             'GitOverCdn',
             False
+        )
+        super().__setattr__(
+            'MirrorChyan',
+            (bool(getattr(self, 'UseMirrorChyan', False)) or self.Repository == 'mirrorchyan')
+            and self.Branch == 'master'
         )
         if self.Repository in ['global']:
             super().__setattr__('Repository', 'https://github.com/nnieie/AzurPilot')

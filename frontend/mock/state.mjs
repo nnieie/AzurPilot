@@ -13,7 +13,7 @@ const menu = read('../../module/config/argument/menu.json')
 const template = read('../../config/template.json')
 const storageCatalog = read('../../assets/stats/storage_items/catalog.json')
 const contract = read('../src/api/contract.json')
-const locales = Object.fromEntries(['zh-CN', 'zh-TW', 'en-US', 'ja-JP'].map(lang => [lang, read(`../../module/config/i18n/${lang}.json`)]))
+const locales = Object.fromEntries(contract.methods['schema.get'].params.properties.language.enum.map(lang => [lang, read(`../../module/config/i18n/${lang}.json`)]))
 const ajv = new Ajv({ strict: false, useDefaults: true })
 const validators = Object.fromEntries(Object.entries(contract.methods).map(([method, entry]) => [method, ajv.compile(entry.params)]))
 const revision = values => createHash('sha256').update(JSON.stringify(values)).digest('hex')
@@ -26,6 +26,51 @@ const region = packageName => !packageName || packageName === 'auto' ? null : ({
 const timestamp = date => date.toISOString().slice(0, 19).replace('T', ' ')
 const translate = key => key.split('.').reduce((value, part) => value?.[part], locales['zh-CN']) ?? key
 export const fail = (code, message, details = null) => { throw Object.assign(new Error(message), { code, details }) }
+
+// 侧栏内容检索：与 module/api/search_service.py 保持同源的索引。
+// 只索引 zh-CN 与 en-US 两套文案（中文界面下用英文词也能搜到）；顶层键是任务或共享分组，
+// 第二层 dict 是配置项，配置项里除 name/help 外的字符串值是该控件的下拉标签，一并入索引。
+const SEARCH_LANGUAGES = ['zh-CN', 'en-US']
+const SEARCH_META_KEYS = new Set(['name', 'help'])
+const searchIndex = SEARCH_LANGUAGES.flatMap(language => {
+  const data = locales[language] ?? {}
+  const entries = []
+  for (const [key, meta] of Object.entries(data.Task ?? {})) {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) continue
+    entries.push({kind: 'task', task: key, key, label: meta.name ?? '', help: meta.help ?? '', values: '', haystack: `${key} ${meta.name ?? ''} ${meta.help ?? ''}`})
+  }
+  for (const [task, node] of Object.entries(data)) {
+    if (task === 'Task' || !node || typeof node !== 'object' || Array.isArray(node)) continue
+    const groupLabel = node._info?.name ?? ''
+    if (groupLabel) entries.push({kind: 'group', task, key: '', label: groupLabel, help: '', values: '', haystack: `${task} ${groupLabel}`})
+    for (const [option, meta] of Object.entries(node)) {
+      if (option === '_info' || !meta || typeof meta !== 'object' || Array.isArray(meta)) continue
+      const values = Object.entries(meta)
+        .filter(([name, value]) => !SEARCH_META_KEYS.has(name) && typeof value === 'string')
+        .map(([, value]) => value).join(' ')
+      entries.push({kind: 'option', task, key: option, label: meta.name ?? '', help: meta.help ?? '', values, haystack: `${task} ${option} ${meta.name ?? ''} ${meta.help ?? ''} ${values}`})
+    }
+  }
+  return entries
+})
+
+function searchContent(query) {
+  const needle = String(query).trim().toLowerCase()
+  if (!needle) return {tasks: [], groups: [], options: []}
+  const seen = new Set()
+  const tasks = [], groups = [], options = []
+  for (const entry of searchIndex) {
+    if (!entry.haystack.toLowerCase().includes(needle)) continue
+    const identity = `${entry.kind}|${entry.task}|${entry.key}`
+    if (seen.has(identity)) continue
+    seen.add(identity)
+    const item = {task: entry.task, key: entry.key, label: entry.label, help: entry.help, values: entry.values}
+    if (entry.kind === 'task') tasks.push(item)
+    else if (entry.kind === 'group') groups.push(item)
+    else options.push(item)
+  }
+  return {tasks, groups, options}
+}
 
 function validateField(path, value) {
   const parts = path.split('.')
@@ -55,7 +100,7 @@ export function createMockState({ empty = false } = {}) {
   function fleetStatePython(action, params) {
     const output = mindPython(action, {...params, state: fleetStates.get(params.instance),
       config: get(params.instance).values})
-    if (['tech.patch', 'tech.mergeShips', 'dock.patch', 'dock.review', 'dock.importLegacy', 'dock.stageImport'].includes(action)) fleetStates.set(params.instance, output.state)
+    if (['tech.patch', 'tech.mergeShips', 'dock.patch', 'dock.review', 'dock.applyPending', 'dock.importLegacy', 'dock.stageImport'].includes(action)) fleetStates.set(params.instance, output.state)
     if (action === 'dock.importLegacy') get(params.instance).values = output.config
     return output.result
   }
@@ -489,6 +534,7 @@ export function createMockState({ empty = false } = {}) {
       case 'updater.cancel': return { accepted: true }
       case 'system.ping': return { pong: true }
       case 'schema.get': return { args, menu, translations: locales[params.language] }
+      case 'search.content': return searchContent(params.query)
       case 'instances.list': return [...instances].map(([name, item]) => ({ name, status: item.status, currentTask: item.status === 'running' ? item.currentTask ?? 'Commission' : null, serial: item.values.Alas.Emulator.Serial, server: item.values.Alas.Emulator.ServerName, region: region(item.values.Alas.Emulator.PackageName) }))
       case 'instances.importable': return [...importedConfigs].map(([name, {modified}]) => ({name, modified}))
       case 'instances.importConfig': {
@@ -565,6 +611,16 @@ export function createMockState({ empty = false } = {}) {
       case 'config.patch': {
         const data = snapshot(name)
         const seen = new Set()
+        const equal = (a, b) => {
+          if (a === b) return true
+          if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+          const keys = Object.keys(a)
+          return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && equal(a[key], b[key]))
+        }
+        for (const change of params.changes) {
+          const [task, group, arg] = change.path.split('.')
+          if (Object.hasOwn(change, 'expected') && (!Object.hasOwn(data.values[task]?.[group] ?? {}, arg) || !equal(data.values[task][group][arg], change.expected))) fail('CONFLICT', '配置已变化，请重新载入后再提交')
+        }
         for (const { path, value } of params.changes) {
           const [task, group, arg] = validateField(path, value)
           if (seen.has(path)) fail('INVALID_PARAMS', '同一次保存不能重复修改同一个参数')
@@ -586,13 +642,16 @@ export function createMockState({ empty = false } = {}) {
       case 'dock.configure': {
         if (params.min_level > params.max_level) fail('INVALID_PARAMS', '最低等级不能大于最高等级')
         if (get(name).status === 'running') fail('INSTANCE_RUNNING', '实例运行中')
-        Object.assign(get(name).values.DockScan.Dock, {MinLevel: params.min_level, MaxLevel: params.max_level})
+        const dock = get(name).values.DockScan.Dock
+        Object.assign(dock, {MinLevel: params.min_level, MaxLevel: params.max_level})
+        if (params.overwrite_scan !== undefined) dock.OverwriteScan = params.overwrite_scan
         return dispatch('dock.report', {instance: name})
       }
       case 'dock.report': return fleetStatePython('dock.report', params)
       case 'dock.importLegacy': return fleetStatePython('dock.importLegacy', params)
       case 'dock.patch': return fleetStatePython('dock.patch', params)
       case 'dock.review': return fleetStatePython('dock.review', params)
+      case 'dock.applyPending': return fleetStatePython('dock.applyPending', params)
       case 'dock.stageImport': return fleetStatePython('dock.stageImport', params)
       case 'mind.catalog': return mindPython('catalog', params)
       case 'fleetTech.catalog': return fleetPython('catalog', params)
@@ -711,7 +770,9 @@ export function createMockState({ empty = false } = {}) {
         if (params.category === 'storage') {
           result.notes = [name === 'demo-alt' ? '尚未运行仓库统计任务。' : '最近完整扫描：2026-10-03 00:00:00；复核 12 页。', '刷新只读取已有快照，运行仓库统计任务后才更新数量。']
           const quantities = [153, 46, 20, 46, 58, 1, 32791, 1204, 881, 497, 1659, 1266, 1628, 745, 5015, 3584, 3785, 5634, 4230, 5297, 699, 859, 884, 753, 767]
-          result.series = storageCatalog.items.map((item, index) => ({
+          // This snapshot fixture has one quantity per sampled item, independent of catalog growth.
+          const items = storageCatalog.items.slice(0, quantities.length)
+          result.series = items.map((item, index) => ({
             key: item.id, label: item.name,
             icon: 'storage:' + item.templates[0].replace('assets/stats/', '').replace('.png', ''),
             points: name === 'demo-alt' ? [] : [8, 3, 1, 0]
@@ -720,10 +781,15 @@ export function createMockState({ empty = false } = {}) {
                 v: Math.max(1, quantities[index] - days * 3), s: '仓库统计（cn）'})),
           }))
           result.tables = [{title: '仓库物品', note: result.notes.join(' '), columns: ['图标', '物品', '分类', '数量', '状态'],
-            rows: storageCatalog.items.map((item, index) => [
+            rows: items.map((item, index) => [
               'storage:' + item.templates[0].replace('assets/stats/', '').replace('.png', ''),
               item.name, item.group, name === 'demo-alt' ? null : quantities[index], name === 'demo-alt' ? '未扫描' : '已复核',
             ])}]
+          if (params.storage_item) {
+            result.series = result.series.filter(item => item.icon === params.storage_item)
+            result.tables[0].rows = result.tables[0].rows.filter(row => row[0] === params.storage_item)
+          }
+          if (params.include_series === false) result.series = []
         } else if (params.category === 'resources') {
           result.series = reportSeries([
             ['oil', '石油', 'Oil'], ['coin', '物资', 'Coin'], ['gem', '钻石', 'Gem'], ['cube', '心智魔方', 'Cube'],
@@ -981,6 +1047,7 @@ export function createMockState({ empty = false } = {}) {
         if (params.remember !== undefined) { if (params.remember) remember.add(name); else remember.delete(name) }
         return { enabled: startup.has(name), remember: remember.has(name) }
       case 'background.access': return {token: 'mock-background-token'}
+      case 'plugins.list': return []
       case 'announcement.get':
         return {
           announcementId: 'mock-announcement-v2',
@@ -1036,7 +1103,7 @@ export function createMockState({ empty = false } = {}) {
           url: 'https://github.com/wess09/AzurPilot'
         }
       case 'events.subscribe':
-        if (params.topics.some(topic => !['instances', 'notifications', 'launcher'].includes(topic)) && !name) fail('INVALID_PARAMS', '订阅此主题需要指定实例')
+        if (params.topics.some(topic => !['instances', 'notifications', 'launcher', 'plugins'].includes(topic)) && !name) fail('INVALID_PARAMS', '订阅此主题需要指定实例')
         return { topics: params.topics, instance: name ?? null }
       case 'background.gallery.list': return []
       case 'background.gallery.open': return { path: 'cache/background/library' }
