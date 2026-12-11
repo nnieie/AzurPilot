@@ -32,6 +32,8 @@ class MissionHandler(GlobeOperation, ZoneManager):
 
     _os_mission_submitted = False
     _os_mission_index = 0
+    # 点击「查看」后仍停在任务列表的次数上限（按钮间隔 2 秒，至少约 6 秒仍未离开列表才判定该委托不可前往）
+    MISSION_CHECKOUT_MAX_CLICKS = 4
 
     @cached_property
     def _os_mission_checkout_template(self):
@@ -302,6 +304,7 @@ class MissionHandler(GlobeOperation, ZoneManager):
             return False
 
         logger.info('[大世界处理-任务] 接取大世界任务')
+        checkout_clicks = 0
         for _ in self.loop():
             # 结束
             if self.is_zone_pinned():
