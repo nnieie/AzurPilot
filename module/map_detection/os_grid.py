@@ -2,6 +2,7 @@
 网格属性（敌人、资源、问号、盟友等）和雷达扫描检测。"""
 
 from module.base.utils import *
+from module.logger import logger
 from module.map_detection.grid import Grid, GridInfo, GridPredictor
 from module.map_detection.utils_assets import ASSETS
 from module.os.assets import *
@@ -224,7 +225,8 @@ class OSGridPredictor(GridPredictor):
         return False
 
     _os_template_enemy = {
-        'Akashi': TEMPLATE_SIREN_Akashi,
+        # 明石使用多个模板同时匹配，任一命中即识别为 Akashi，实战择优保留
+        'Akashi': [TEMPLATE_SIREN_Akashi, TEMPLATE_SIREN_Akashi_A, TEMPLATE_SIREN_Akashi_B],
         'ScanningDevice': TEMPLATE_ScanningDevice,
         'LoggingTower': TEMPLATE_LoggingTower,
         'ExplorationReward': TEMPLATE_ExplorationReward,
