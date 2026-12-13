@@ -1464,9 +1464,7 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
             logger.info(f"[大世界-搜索] 在 {grid} 找到问号")
             self.handle_info_bar()
 
-            self.update_os()
-            self.view.predict()
-            self.view.show()
+            self._update_question_view()
 
             # 摄像机漂移（视野中找不到当前舰队，如全图扫描后相机停留在扫描位置）时，
             # 回退换算会以摄像机中心当作舰队位置，可能点到错误的格子。
@@ -1487,7 +1485,8 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
                     logger.warning(f"[大世界-搜索] 雷达问号 {grid} 越界到地图外，跳过")
                 continue
 
-            # ========== 移动前检查：是否为塞壬研究装置且功能未开启 ==========
+            # 只匹配问号所在格的事件模板，保留装置预检查和记录塔判断。
+            grid.predict()
             if self._should_skip_siren_research(grid):
                 self._solved_map_event.add('is_scanning_device')
                 return True
@@ -1563,7 +1562,7 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
         )
         return False
 
-    def clear_question_any_fleet(self, drop=None, rescan=True):
+    def clear_question_any_fleet(self, drop=None, rescan=True, skip_primary=False):
         """
         遍历舰队雷达，尝试用任意舰队清除近距离问号（PR #5865 思路的 fork 版）。
 
@@ -1580,7 +1579,8 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
 
         Args:
             drop: 掉落记录对象。
-            rescan (bool): 清问号后是否补全图扫描；隐秘海域仅雷达补查时关闭。
+            rescan (bool): 清问号后是否立即补全图扫描。侵蚀 1 和隐秘海域仅查雷达时关闭。
+            skip_primary (bool): 主队已查过，只查其余舰队并保留主队问号不可达的记录。
 
         Returns:
             bool: 是否解决了目标事件（明石/记录塔/信息探测装置）。
@@ -1588,8 +1588,10 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
         logger.hr("[大世界] 遍历舰队查找问号", level=2)
         cleanup = getattr(self, "_opsi_meowfficer_cleanup", False)
         primary = self.config.OpsiFleet_Fleet
-        fleets = [primary] + [f for f in [1, 2, 3, 4] if f != primary]
-        self._question_unreachable = False
+        fleets = [f for f in [1, 2, 3, 4] if f != primary]
+        if not skip_primary:
+            fleets.insert(0, primary)
+            self._question_unreachable = False
         for fleet in fleets:
             try:
                 self.fleet_set(fleet)
@@ -2306,12 +2308,12 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
 
     # 基于ShaddockNH3极致侵蚀一的个人修改
     def _execute_fixed_patrol_scan(
-        self, ExecuteFixedPatrolScan: bool = False, recovery: bool = False, **kwargs
+        self, ExecuteFixedPatrolScan: bool = False, recovery: bool = False, radar_checked: bool = False, **kwargs
     ):
         """执行强制移动并触发全图重扫。
 
-        侵蚀1战后常规重扫一无所获（疑似明石被舰队遮挡/刷新在雷达范围外）时，
-        开启强制移动会分两段找：
+        侵蚀 1 战后先查主队雷达、重扫地图，再查其余舰队雷达，随后进入 L2 判断。
+        独立恢复时从 L0 开始。
 
         L0/L1（零移动）：遍历 1~4 号舰队的雷达清剩余问号，只切换舰队看雷达、
                 一支舰队都不挪动，速度最快；找到明石/记录塔/装置就处理，命中即止。
@@ -2333,6 +2335,7 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
                 事件已经看见了，不能因为开关关着就把它漏掉。调用方如需连
                 行动力门槛一起绕过，应先把 _question_unreachable 置 True。
                 默认值为 False。
+            radar_checked (bool): 本轮已遍历舰队雷达，保留问号不可达的判断。
             **kwargs: 预留参数，当前未使用。
 
         Returns:
@@ -2372,11 +2375,12 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
         self._in_akashi_recovery = True
         try:
             # ---- L0/L1：只切换舰队看雷达找问号（零移动，一支都不挪动） ----
-            logger.hr("[大世界] 效率模式（仅切换舰队看雷达，不移动）")
-            self._solved_map_event = set()
-            self._solved_fleet_mechanism = False
-            if self.clear_question_any_fleet():
-                return
+            if not radar_checked:
+                logger.hr("[大世界] 效率模式（仅切换舰队看雷达，不移动）")
+                self._solved_map_event = set()
+                self._solved_fleet_mechanism = False
+                if self.clear_question_any_fleet():
+                    return
 
             # ---- L2：挪舰队 ----
             # “看到了问号却点不到”只能靠挪舰队解决，和行动力无关：
@@ -2873,8 +2877,7 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
         self.fleet_set(other)
         self.fleet_set(fleet)
         self.device.screenshot()
-        self.update_os()
-        self.view.predict()
+        self._update_question_view()
         if self.view.select(is_current_fleet=True).count == 1:
             logger.info("[大世界-相机] 摄像机已重新对准当前舰队")
             return True
