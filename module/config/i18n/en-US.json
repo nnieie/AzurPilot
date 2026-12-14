@@ -775,6 +775,7 @@
       "MuMuPlayer": "MuMu Player",
       "MuMuPlayerX": "MuMu Player X",
       "MuMuPlayer12": "MuMu Player 12",
+      "ModAVD": "ModAVD",
       "MEmuPlayer": "MEmu Player",
       "BlueStacksAir": "BlueStacks Air",
       "MuMuPro": "MuMu Pro",
@@ -786,7 +787,7 @@
     },
     "path": {
       "name": "Emulator installation path",
-      "help": ""
+      "help": "For ModAVD, enter the installation folder or the path to ModAVD.exe. Use the ADB address of the target instance as the serial."
     },
     "EnableRemoteSSH": {
       "name": "Enable remote SSH management",

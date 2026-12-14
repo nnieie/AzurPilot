@@ -1,7 +1,7 @@
 """设备截图模块。
 
 管理所有截图捕获后端（ADB、ADB_nc、uiautomator2、aScreenCap、DroidCast、
-scrcpy、nemu_ipc、ldopengl），提供截图、分辨率校验、黑屏检测、截图保存等功能。
+scrcpy、nemu_ipc、ldopengl、modavd），提供截图、分辨率校验、黑屏检测、截图保存等功能。
 统一入口将已有截图投递至被动预览通道，编码由运行服务后台线程完成。
 """
 import os
@@ -24,6 +24,7 @@ from module.device.method.azurpilot_android import AzurPilotAndroid
 from module.device.method.ascreencap import AScreenCap
 from module.device.method.droidcast import DroidCast
 from module.device.method.ldopengl import LDOpenGL
+from module.device.method.modavd import ModAVD
 from module.device.method.nemu_ipc import NemuIpc
 from module.device.method.scrcpy import Scrcpy
 from module.device.method.usb_capture import UsbCapture
@@ -268,7 +269,7 @@ class Screenshot(Adb, WSA, DroidCast, AScreenCap, Scrcpy, NemuIpc, LDOpenGL, Usb
                 logger.warning(f'[设备-截图] Optimization.ScreenshotInterval {origin} 修正为 {interval}')
                 self.config.Optimization_ScreenshotInterval = interval
             # 允许 nemu_ipc 使用更低的默认值
-            if self.config.Emulator_ScreenshotMethod in ['nemu_ipc', 'ldopengl']:
+            if self.config.Emulator_ScreenshotMethod in ['nemu_ipc', 'ldopengl', 'modavd']:
                 interval = limit_in(origin, 0.001, 0.2)
         elif interval == 'combat':
             origin = self.config.Optimization_CombatScreenshotInterval

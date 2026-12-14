@@ -115,7 +115,7 @@ class GeneratedConfig:
     Emulator_AdbRestart = False
 
     # 配置组 `EmulatorInfo`
-    EmulatorInfo_Emulator = 'auto'  # auto, NoxPlayer, NoxPlayer64, BlueStacks4, BlueStacks5, BlueStacks4HyperV, BlueStacks5HyperV, LDPlayer3, LDPlayer4, LDPlayer9, LDPlayer14, MuMuPlayer, MuMuPlayerX, MuMuPlayer12, MEmuPlayer, BlueStacksAir, MuMuPro, SSH
+    EmulatorInfo_Emulator = 'auto'  # auto, NoxPlayer, NoxPlayer64, BlueStacks4, BlueStacks5, BlueStacks4HyperV, BlueStacks5HyperV, LDPlayer3, LDPlayer4, LDPlayer9, LDPlayer14, MuMuPlayer, MuMuPlayerX, MuMuPlayer12, ModAVD, MEmuPlayer, BlueStacksAir, MuMuPro, SSH
     EmulatorInfo_name = None
     EmulatorInfo_path = None
     EmulatorInfo_EnableRemoteSSH = False  # True, False
