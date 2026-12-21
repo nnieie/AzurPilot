@@ -1,6 +1,6 @@
 """MCP 接口的鉴权：凭据提取、常数时间比对、会话登记与日志脱敏。
 
-MCP 把 15 个 ``azurpilot_`` 工具（含停止实例、改配置、git pull 等破坏性操作）
+MCP 把 28 个 ``azurpilot_`` 工具（含停止实例、改配置、git pull 等破坏性操作）
 直接暴露在 HTTP 上，而 WebUI 的密码校验发生在 PyWebIO 会话内部，管不到挂载的
 ASGI 子应用，所以这里单独做一层。密钥复用 WebUI 密码（``--key`` /
 ``deploy.yaml`` 的 ``Password``），不引入第二把密钥；支持
@@ -24,7 +24,7 @@ from module.runtime.password_utils import is_webui_password_set
 #: 允许通过查询参数传递凭据的参数名，按优先级排列
 QUERY_KEY_NAMES = ("key", "api_key", "token")
 #: MCP 的 SSE 与消息端点及其允许的方法
-ROUTE_METHODS = {"/sse": "GET", "/messages": "POST"}
+ROUTE_METHODS = {"/sse": "GET", "/messages": "POST", "/mcp": None}
 
 #: 各种凭据在日志中的出现形式及对应的脱敏结果
 _SENSITIVE_PATTERNS = (
@@ -123,6 +123,8 @@ def route_of(path: str) -> str | None:
         return "/sse"
     if path.endswith("/messages") or path.endswith("/messages/"):
         return "/messages"
+    if path in ("", "/"):
+        return "/mcp"
     return None
 
 
@@ -294,7 +296,11 @@ def authorize(path: str, method: str, headers, query_string: bytes) -> tuple[boo
         # 非 MCP 端点交给后续路由处理，这里不拦。
         return True, None
 
-    if str(method or "").upper() != ROUTE_METHODS[route]:
+    method = str(method or "").upper()
+    expected_method = ROUTE_METHODS[route]
+    if expected_method is not None and method != expected_method:
+        return False, 405
+    if route == "/mcp" and method not in {"GET", "POST", "DELETE"}:
         return False, 405
 
     if deny_all():

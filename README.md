@@ -32,7 +32,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Vision-OpenCV%20%7C%20RapidOCR%20%7C%20NCNN-5C3EE8.svg?style=flat-square&logo=opencv&logoColor=white" alt="Vision">
   <img src="https://img.shields.io/badge/Runtime-ONNX%20%7C%20WindowsML-0078D6.svg?style=flat-square" alt="ONNX / WindowsML">
-  <a href="docs/modules/entry/mcp-server.md"><img src="https://img.shields.io/badge/MCP-25%20Tools%20(SSE)-00875a.svg?style=flat-square" alt="MCP: 25 Tools"></a>
+  <a href="docs/modules/entry/mcp-server.md"><img src="https://img.shields.io/badge/MCP-28%20Tools%20(SSE)-00875a.svg?style=flat-square" alt="MCP: 28 Tools"></a>
   <img src="https://img.shields.io/badge/AI%20Diag-OpenAI%20SDK-412991.svg?style=flat-square" alt="AI Diagnostics">
   <img src="https://img.shields.io/badge/Tunnel-Cloudflare-F38020.svg?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Tunnel">
   <a href="https://deepwiki.com/wess09/AzurPilot"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
@@ -332,10 +332,10 @@
     <td width="50%" valign="top">
       <img src="https://img.shields.io/badge/模块-AI协同-00875a?style=flat-square" alt="Tag"><br>
       <h3>MCP SSE 服务接入 AI Agent</h3>
-      <p>默认随 WebUI 挂载 <code>/mcp/sse</code>（25548），亦可通过 <code>-m module.mcp.server_sse</code> 独立部署（22268）；提供 25 个结构化 <code>azurpilot_</code> 工具，支持搜索任务、事务改配、日志读取与设备接管。</p>
+      <p>默认随 WebUI 挂载 <code>/mcp/sse</code>（25548），亦可通过 <code>-m module.mcp.server_sse</code> 独立部署（22268）；提供 28 个结构化 <code>azurpilot_</code> 工具，支持配置检索、事务改配、任务执行、综合诊断与设备接管。</p>
       <div>
         <img src="https://img.shields.io/badge/协议-MCP%20SSE-00875a?style=flat-square" alt="MCP SSE">
-        <img src="https://img.shields.io/badge/工具-25%20个结构化接口-blue?style=flat-square" alt="25 Tools">
+        <img src="https://img.shields.io/badge/工具-28%20个结构化接口-blue?style=flat-square" alt="28 Tools">
         <img src="https://img.shields.io/badge/控制-lease_id%20安全接管-orange?style=flat-square" alt="Lease">
       </div>
     </td>
@@ -397,7 +397,7 @@ graph TD
     subgraph Clients ["控制端与生态接入"]
         WEB["React 19 WebUI<br/>(127.0.0.1:25548 · 实时日志 / 看板 / 配置)"]
         TUI["Textual TUI<br/>(gui.py --tui · 终端快捷键运维)"]
-        MCP["MCP Client / AI Agent<br/>(/mcp/sse 或独立 22268 · 25 个工具)"]
+        MCP["MCP Client / AI Agent<br/>(/mcp/sse 或独立 22268 · 28 个工具)"]
         HOST["外部宿主<br/>(AzurPilotLauncher / Android 容器)"]
     end
 
